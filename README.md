@@ -45,7 +45,8 @@ uv run streamlit run app/streamlit_app.py
 
 Status against the spec: [`docs/status.md`](docs/status.md). Mini PC notes:
 [`docs/minipc-setup.md`](docs/minipc-setup.md). Parameter sources:
-[`docs/literature.md`](docs/literature.md).
+[`docs/literature.md`](docs/literature.md). Idea for the conditions platform:
+[`docs/avalanche-canada-api.md`](docs/avalanche-canada-api.md).
 
 The database is `data/processed/mountain.sqlite` (git-ignored). Raw API
 responses go to `data/raw/` (git-ignored).

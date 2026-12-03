@@ -81,7 +81,7 @@ def footer(c, doc):
     c.saveState()
     c.setFont("Body", 7.5)
     c.setFillColor(MUTED)
-    c.drawString(0.75 * inch, 0.5 * inch, "Mountain Software · project overview · 20 Nov 2026 · exploratory research, not a hazard rating or official warning")
+    c.drawString(0.75 * inch, 0.5 * inch, "Mountain Software · project overview · updated 3 Dec 2026 · exploratory research, not a hazard rating or official warning")
     c.drawRightString(7.75 * inch, 0.5 * inch, f"Page {doc.page}")
     c.restoreState()
 
@@ -90,7 +90,7 @@ story = []
 story += [
     P("Mountain Software", "title"),
     P("Project overview: every module, what is complete, what was brainstormed, and what comes next. "
-      "Prepared 20 November 2026 for McKinley Tysdal. Repository mckinleytysdal/mountain-software-vo1, branch "
+      "Prepared 20 November 2026, updated 3 December 2026, for McKinley Tysdal. Repository mckinleytysdal/mountain-software-vo1, branch "
       "claude/friendly-galileo-6jgqu5 (draft pull request #1, automated tests passing).", "sub"),
     P("The question", "h1"),
     P("Does combining weather history, terrain from an elevation model (DEM), and dated human observations explain where "
@@ -288,6 +288,7 @@ story += [
         "Strong-wind effect: above about 40 km/h snow spreads widely or sublimates instead of loading lee slopes; M1 ignores this.",
         "Forecast-error study with the Previous Runs API (1-7 day lead times).",
         "Longer station records (ECCC Yoho Park, Nakiska Ridgetop) and per-station wind corrections (the blend reads about 7 km/h high at Tangle Ridge).",
+        "<b>Avalanche Canada's public API as an input to the conditions platform.</b> Forecast products come back as JSON (issue time, valid-until, danger ratings, avalanche problems, summaries) and forecast areas as GeoJSON, a ready input for the platform's ingestion layer. Checked live on 3 Dec 2026: 24 products and 24 area polygons; each study area falls in one forecast area (Jasper, Banff-Yoho-Kootenay-Lake Louise, Kananaskis). Shown only as Avalanche Canada's own forecast with its link; republishing it needs their permission. Details in docs/avalanche-canada-api.md.",
     ]),
 ]
 
@@ -308,7 +309,9 @@ story += [
     ]),
     P("Long term", "h2"),
     P("A trained agent that explains conditions per peak on a website, keeping the wording rules. Realistic only after a "
-      "season or more of labelled observations."),
+      "season or more of labelled observations. Its ingestion layer can read Avalanche Canada's public API (forecast JSON, "
+      "forecast-area GeoJSON) to place each peak in its official forecast area and link the current forecast beside the "
+      "project's own exploratory output."),
     P("What is needed from McKinley", "h1"),
     *bullets([
         "Field observations with a wind-effect label. This is the only real blocker.",

@@ -57,7 +57,7 @@ recomputed from the GeoJSON, not hard-coded.
   without prior written consent. Reading the API for research and linking to
   forecasts is fine; republishing forecast text or danger ratings on a public
   site needs their permission first. Ask before the platform goes public.
-- Wording rules still apply: no safe/unsafe verdicts, and no colour scale that
+- Wording rules still apply: no verdicts on whether terrain may be entered, and no colour scale that
   imitates the danger scale for our own output. If official danger ratings
   are shown, show them as Avalanche Canada's, with their link.
 - Raw forecast data is not committed to the public repository.

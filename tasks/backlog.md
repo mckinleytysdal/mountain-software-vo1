@@ -1,0 +1,65 @@
+# Backlog
+
+Ordered work list for v1. Agents: pick the first `todo` task whose dependencies are all `done`,
+unless McKinley names one. Set it to `doing` when you start and `done` when every acceptance
+criterion passes. Sizes: S about half a day, M about a day, L two or more days of agent work.
+
+Status values: `todo`, `doing`, `blocked` (say why), `done`.
+
+
+## Phase 1: Foundation
+
+| ID | Task | Size | Depends on | Status | Brief |
+|---|---|---|---|---|---|
+| P1-01 | `mountain status`: data coverage and freshness | M | - | todo | [brief](phase-1/P1-01-data-health-status.md) |
+| P1-02 | Peak catalogue and summit-point peaks | M | P1-01 | todo | [brief](phase-1/P1-02-peak-catalogue.md) |
+| P1-03 | Source registry, run log and quality flags | M | P1-01 | todo | [brief](phase-1/P1-03-source-registry-quality.md) |
+| P1-04 | Daily run script (Windows and Mini PC) | S | P1-03 | todo | [brief](phase-1/P1-04-daily-run-script.md) |
+
+## Phase 2: Aggregation
+
+| ID | Task | Size | Depends on | Status | Brief |
+|---|---|---|---|---|---|
+| P2-01 | Avalanche Canada forecasts and areas | L | P1-03 | todo | [brief](phase-2/P2-01-avcan-forecasts.md) |
+| P2-02 | MIN report ingestion | L | P2-01 | todo | [brief](phase-2/P2-02-min-ingestion.md) |
+| P2-03 | Ridge-top stations as a regular source | S | P1-03 | todo | [brief](phase-2/P2-03-stations-as-source.md) |
+
+## Phase 3: Input
+
+| ID | Task | Size | Depends on | Status | Brief |
+|---|---|---|---|---|---|
+| P3-01 | Field observation form in the app | M | P1-02 | todo | [brief](phase-3/P3-01-observation-form.md) |
+| P3-02 | MIN wind-loading label candidates and review | L | P2-02, P3-01 | todo | [brief](phase-3/P3-02-min-label-review.md) |
+| P3-03 | Add a route from the app | S | P1-02 | todo | [brief](phase-3/P3-03-add-route-upload.md) |
+| P3-04 | Trip-report link register | S | P3-01 | todo | [brief](phase-3/P3-04-report-links.md) |
+
+## Phase 4: Interpretation
+
+| ID | Task | Size | Depends on | Status | Brief |
+|---|---|---|---|---|---|
+| P4-01 | Conditions summary per peak | M | P1-02, P2-01 | todo | [brief](phase-4/P4-01-conditions-summary.md) |
+| P4-02 | Plain-language conditions brief (template-based) | M | P4-01 | todo | [brief](phase-4/P4-02-conditions-brief.md) |
+| P4-03 | B0 vs M1 scoring harness | L | P3-02 | todo | [brief](phase-4/P4-03-b0-m1-scoring.md) |
+| P4-04 | Cross-peak and cross-region comparison | S | P4-01 | todo | [brief](phase-4/P4-04-cross-peak-view.md) |
+
+## Phase 5: App v1 and portfolio
+
+| ID | Task | Size | Depends on | Status | Brief |
+|---|---|---|---|---|---|
+| P5-01 | App v1: multipage Streamlit | L | P4-02, P4-04, P3-02 | todo | [brief](phase-5/P5-01-app-multipage.md) |
+| P5-02 | Route map coloured by relative exposure | M | P5-01 | todo | [brief](phase-5/P5-02-route-map.md) |
+| P5-03 | Portfolio pack and v1 release | S | P5-01, P5-02, P4-03 | todo | [brief](phase-5/P5-03-portfolio-pack.md) |
+
+## Needs McKinley (blocking or soon)
+
+- P1-02: which extra peaks (up to 2 per region).
+- P1-04: turn the daily schedule on now (Windows) or wait for the Mini PC.
+- P2-01 / P2-02: run `scripts/capture_avcan_fixtures.py` on the Windows PC (the API is blocked from cloud sessions).
+- P3-01: commit own observation files publicly, or keep them local.
+- Field season: enter observations with `wind_effect`; the scoring harness needs at least 10 reviewed labels.
+
+## Ideas (not scheduled)
+
+Agents add ideas here instead of building them. McKinley moves them into a phase or the upgrade timeline in `docs/roadmap.md`.
+
+- (empty)

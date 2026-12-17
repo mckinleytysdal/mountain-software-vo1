@@ -8,7 +8,7 @@
 #   own/          McKinley's own recordings. Committed only when cleared.
 #   third_party/  CalTopo, TrailAmigo, AllTrails, ... Git-ignored. Never commit.
 #
-# `expected` holds the hand-checked numbers from SPEC.md section 4. The
+# `expected` holds the hand-checked numbers from docs/spec/prototype-0.md section 4. The
 # real-data tests compare against them and are skipped when a file is missing.
 #
 # Weather backfill: `backfill_days` on a region = the last N whole UTC days;

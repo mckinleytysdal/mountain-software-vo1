@@ -64,7 +64,7 @@ def test_scan_writes_one_row_per_day(ready, tmp_path):
     rows = scan(ready, "cone_walk", date(2026, 10, 15), date(2026, 10, 16), tmp_path / "s.csv", hour_utc=12,
                 params=ex.ExposureParams(transport_threshold_kmh=1.0))
     assert len(rows) == 2
-    assert (tmp_path / "s.csv").read_text().count("\n") == 3
+    assert (tmp_path / "s.csv").read_text(encoding="utf-8").count("\n") == 3
     assert rows[1]["m1_informative"] is True
 
 

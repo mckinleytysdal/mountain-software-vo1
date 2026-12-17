@@ -54,9 +54,9 @@ NO_SLEEP = lambda s: None  # noqa: E731
 def loaded(conn, tmp_path):
     (tmp_path / "own").mkdir()
     # 6 km due north from 51.40: crosses several 0.025 degree fake cells.
-    (tmp_path / "own/a.gpx").write_text(gpx_from_points(straight_line_points(6000, 50, lat0=51.40, lon0=-116.30)))
-    (tmp_path / "own/b.gpx").write_text(gpx_from_points(straight_line_points(1000, 50, lat0=50.70, lon0=-115.30)))
-    (tmp_path / "manifest.toml").write_text(MANIFEST)
+    (tmp_path / "own/a.gpx").write_text(gpx_from_points(straight_line_points(6000, 50, lat0=51.40, lon0=-116.30)), encoding="utf-8")
+    (tmp_path / "own/b.gpx").write_text(gpx_from_points(straight_line_points(1000, 50, lat0=50.70, lon0=-115.30)), encoding="utf-8")
+    (tmp_path / "manifest.toml").write_text(MANIFEST, encoding="utf-8")
     load_all(conn, tmp_path / "manifest.toml")
     return conn
 
@@ -216,7 +216,7 @@ def test_raw_responses_saved_with_request(loaded, raw_dir):
     col.discover_cells(loaded, api, raw_dir, sleep=NO_SLEEP)
     files = list(raw_dir.rglob("*.json"))
     assert files
-    payload = json.loads(files[0].read_text())
+    payload = json.loads(files[0].read_text(encoding="utf-8"))
     assert set(payload) == {"request", "fetched_at_utc", "http_status", "response"}
     fetch_rows = loaded.execute("SELECT raw_path FROM weather_fetches").fetchall()
     assert all(Path(r[0]).exists() for r in fetch_rows)

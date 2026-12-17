@@ -89,7 +89,7 @@ def fetch_measurements(
         body = fetch_json(f"{AVCAN_BASE}/stations/{station_id}/measurements", params)
         folder = raw_dir / "avcan" / str(station_id)
         folder.mkdir(parents=True, exist_ok=True)
-        (folder / f"{day.isoformat()}_{chunk_end.isoformat()}.json").write_text(json.dumps(body))
+        (folder / f"{day.isoformat()}_{chunk_end.isoformat()}.json").write_text(json.dumps(body), encoding="utf-8")
         rows = []
         for m in body:
             t = parse_measurement_time(m["measurementDateTime"])

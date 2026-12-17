@@ -14,7 +14,7 @@ from mountain_software.gpx import parse_gpx
 from mountain_software.routes import process_track
 
 ROOT = Path(__file__).resolve().parents[1]
-MANIFEST = tomllib.loads((ROOT / "data/routes/manifest.toml").read_text())
+MANIFEST = tomllib.loads((ROOT / "data/routes/manifest.toml").read_text(encoding="utf-8"))
 ROUTES = [r for r in MANIFEST["routes"] if r.get("expected")]
 
 

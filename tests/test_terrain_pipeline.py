@@ -51,8 +51,8 @@ def write_cone_dem(path: Path, n: int = 201, res: float = 30.0) -> tuple[float, 
 def setup(conn, tmp_path):
     (tmp_path / "own").mkdir()
     # 3 km due north from LAT0: climbs the south flank, crosses the top near 1.5 km.
-    (tmp_path / "own/cone.gpx").write_text(gpx_from_points(straight_line_points(3000, 30, lat0=LAT0, lon0=LON0)))
-    (tmp_path / "manifest.toml").write_text(MANIFEST)
+    (tmp_path / "own/cone.gpx").write_text(gpx_from_points(straight_line_points(3000, 30, lat0=LAT0, lon0=LON0)), encoding="utf-8")
+    (tmp_path / "manifest.toml").write_text(MANIFEST, encoding="utf-8")
     load_all(conn, tmp_path / "manifest.toml")
     dem_path = tmp_path / "cone.tif"
     write_cone_dem(dem_path)

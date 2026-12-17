@@ -275,7 +275,7 @@ def save_raw(raw_dir: Path, product: str, url: str, params: dict[str, Any], stat
     folder = raw_dir / "openmeteo" / product / fetched.strftime("%Y-%m-%d")
     folder.mkdir(parents=True, exist_ok=True)
     path = folder / f"{fetched.strftime('%H%M%S')}_{digest[:12]}.json"
-    path.write_text(text)
+    path.write_text(text, encoding="utf-8")
     return path, digest
 
 

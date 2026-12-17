@@ -117,7 +117,7 @@ def scan_series(reports_dir: Path) -> dict[str, list[dict]]:
     out = {}
     for f in sorted(reports_dir.glob("scan_*.csv")):
         label = f.stem.removeprefix("scan_")
-        with open(f) as fh:
+        with open(f, encoding="utf-8") as fh:
             out[label] = [
                 {"day": r["as_of_utc"][:10], "loading": float(r["loading_sum"]), "scour": float(r["scour_sum"]),
                  "active": r["m1_informative"] == "True"}
@@ -147,7 +147,7 @@ def exposure_points(conn: sqlite3.Connection, route_id: str, as_of_utc: str) -> 
 def decisions(path: Path = ROOT / "docs/decisions.md") -> list[dict]:
     """Every numbered decision: id, short title and full text, grouped by section."""
     out, section = [], ""
-    text = path.read_text()
+    text = path.read_text(encoding="utf-8")
     blocks = re.split(r"\n(?=\*\*D\d+\.|## )", text)
     for b in blocks:
         b = b.strip()

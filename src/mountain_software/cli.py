@@ -123,7 +123,7 @@ def cmd_exposure_run(args: argparse.Namespace) -> int:
     out.mkdir(parents=True, exist_ok=True)
     md = rp.render_markdown(conn, args.route, stamp)
     name = f"{args.route}_{as_of.strftime('%Y%m%dT%H%MZ')}"
-    (out / f"{name}.md").write_text(md)
+    (out / f"{name}.md").write_text(md, encoding="utf-8")
     dem_path = demmod.DEFAULT_DEM_DIR / f"{args.route}_mrdem30.tif"
     if dem_path.exists():
         rp.exposure_map(conn, args.route, stamp, dem_path, out / f"{name}.png")

@@ -40,7 +40,7 @@ st.set_page_config(page_title="Mountain Software", page_icon="⛰", layout="wide
 
 @st.cache_resource
 def connect(path: str):
-    return db.connect(path)
+    return db.connect(path, check_same_thread=False)
 
 
 def pick_db() -> tuple[str, object]:
@@ -96,7 +96,7 @@ def page_findings(conn) -> None:
     st.subheader("Documents")
     for doc in ("docs/research-log/2026-11-18-terrain-exposure-observations.md", "docs/stations.md", "docs/literature.md"):
         with st.expander(doc):
-            st.markdown((ROOT / doc).read_text())
+            st.markdown((ROOT / doc).read_text(encoding="utf-8"))
 
 
 def page_explore(conn) -> None:

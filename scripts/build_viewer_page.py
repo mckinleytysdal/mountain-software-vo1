@@ -16,7 +16,7 @@ BLEND_STATION = {"model_mean": 24.9, "bias": 0.6, "mae": 6.5, "corr": 0.82}
 
 
 def main() -> None:
-    data = json.loads(Path("data/processed/viewer.json").read_text())
+    data = json.loads(Path("data/processed/viewer.json").read_text(encoding="utf-8"))
     as_of = datetime.strptime(data["exposure"]["as_of"], "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=UTC)
     data["exposure"]["window_start"] = (as_of - timedelta(hours=72)).strftime("%d %b %H:%M")
     data["exposure"]["as_of"] = as_of.strftime("%d %b %Y %H:%M")
@@ -24,9 +24,9 @@ def main() -> None:
     data["blend_station"] = BLEND_STATION
     # Only McKinley's own track geometry is shown on the page.
     blob = json.dumps(data, default=str).replace("</", "<\\/")
-    html = TEMPLATE.read_text().replace("__DATA__", blob)
+    html = TEMPLATE.read_text(encoding="utf-8").replace("__DATA__", blob)
     out = Path("data/processed/viewer.html")
-    out.write_text(html)
+    out.write_text(html, encoding="utf-8")
     print(f"wrote {out} ({len(html) / 1024:.0f} KB)")
 
 

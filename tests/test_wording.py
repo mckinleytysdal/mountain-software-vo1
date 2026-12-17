@@ -36,7 +36,7 @@ def _files():
 def test_no_banned_words():
     hits = []
     for rel, p in _files():
-        for n, line in enumerate(p.read_text().splitlines(), 1):
+        for n, line in enumerate(p.read_text(encoding="utf-8").splitlines(), 1):
             if BANNED.search(line):
                 hits.append(f"{rel}:{n}: {line.strip()}")
     assert hits == []

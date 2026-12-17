@@ -319,11 +319,15 @@ MIGRATIONS: list[str] = [
 ]
 
 
-def connect(path: Path | str = DEFAULT_DB_PATH) -> sqlite3.Connection:
-    """Open (or create) the database and bring its schema up to date."""
+def connect(path: Path | str = DEFAULT_DB_PATH, *, check_same_thread: bool = True) -> sqlite3.Connection:
+    """Open (or create) the database and bring its schema up to date.
+
+    ``check_same_thread=False`` is for the Streamlit app, which keeps one cached
+    connection while each rerun of the page may run on a different thread.
+    """
     if str(path) != ":memory:":
         Path(path).parent.mkdir(parents=True, exist_ok=True)
-    conn = sqlite3.connect(str(path))
+    conn = sqlite3.connect(str(path), check_same_thread=check_same_thread)
     conn.row_factory = sqlite3.Row
     conn.execute("PRAGMA foreign_keys = ON")
     migrate(conn)

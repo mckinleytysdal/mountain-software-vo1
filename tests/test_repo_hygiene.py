@@ -23,7 +23,7 @@ def tracked_files() -> list[str]:
 
 
 def test_no_third_party_gpx_is_tracked(tracked_files):
-    manifest = tomllib.loads(MANIFEST.read_text())
+    manifest = tomllib.loads(MANIFEST.read_text(encoding="utf-8"))
     allowed = {f"data/routes/{r['file']}" for r in manifest["routes"] if r.get("committed_to_repo")}
     tracked_gpx = [f for f in tracked_files if f.lower().endswith(".gpx") and not f.startswith("tests/")]
     assert [f for f in tracked_gpx if f not in allowed] == []

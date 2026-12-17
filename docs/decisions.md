@@ -363,3 +363,14 @@ now also covers `tasks/` and `.claude/`.
 
 **D52. Restructure lands as a PR stacked on PR #1**, so the Prototype 0 code review and the
 docs reshuffle stay separate.
+
+## Phase 1: Foundation (2026-12-17)
+
+**D53. Text files are read and written as UTF-8, and the app's cached connection may cross
+threads.** On McKinley's Windows PC the suite failed before any Phase 1 work (16 failures):
+Python's default text encoding there is cp1252, so JSON fixtures with `°C` and the wording
+test's Markdown files decoded wrongly, and raw Open-Meteo responses were written in cp1252.
+Every `read_text`, `write_text` and text `open` now passes `encoding="utf-8"`. The Streamlit
+app keeps one cached SQLite connection while page reruns may use another thread, which
+raised `ProgrammingError`; `db.connect` gained `check_same_thread` and only the app sets it
+to `False`. No behaviour changes on Linux CI.

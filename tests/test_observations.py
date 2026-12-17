@@ -60,10 +60,11 @@ def test_bare_date_means_day_precision():
 
 def test_store_links_nearest_route_point_and_replaces(conn, tmp_path):
     (tmp_path / "own").mkdir()
-    (tmp_path / "own/a.gpx").write_text(gpx_from_points(straight_line_points(1000, 50, lat0=51.40, lon0=-116.30)))
+    (tmp_path / "own/a.gpx").write_text(gpx_from_points(straight_line_points(1000, 50, lat0=51.40, lon0=-116.30)), encoding="utf-8")
     (tmp_path / "m.toml").write_text(
         '[[regions]]\nregion_id = "r"\nname = "R"\n[[routes]]\nroute_id = "a"\nname = "A"\nregion_id = "r"\n'
-        'route_shape = "one_way"\nfile = "own/a.gpx"\nsource = "s"\ndownload_date = "2026-11-18"\nterms_note = "t"\n'
+        'route_shape = "one_way"\nfile = "own/a.gpx"\nsource = "s"\ndownload_date = "2026-11-18"\nterms_note = "t"\n',
+        encoding="utf-8",
     )
     load_all(conn, tmp_path / "m.toml")
     near = base(lat=51.4045, lon=-116.3001, evidence=[{"kind": "quote", "text": "x"}])

@@ -40,7 +40,7 @@ def main() -> None:
         "window_weather": vd.window_weather(wx_source, a.route, a.as_of),
         "decisions": vd.decisions(),
     }
-    Path(a.out).write_text(json.dumps(out, default=str))
+    Path(a.out).write_text(json.dumps(out, default=str), encoding="utf-8")
     print(f"wrote {a.out}: {len(out['routes'])} routes, {len(out['exposure']['points'])} exposure points, "
           f"{len(out['decisions'])} decisions")
 

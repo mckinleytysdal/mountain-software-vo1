@@ -51,7 +51,7 @@ def test_parse_gpx10_without_namespace_prefix_and_route_points():
 
 def test_parse_from_path(tmp_path: Path):
     f = tmp_path / "t.gpx"
-    f.write_text(gpx_from_points(straight_line_points(200, 100)))
+    f.write_text(gpx_from_points(straight_line_points(200, 100)), encoding="utf-8")
     assert len(parse_gpx(f).points) == 3
 
 

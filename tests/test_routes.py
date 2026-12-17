@@ -63,9 +63,9 @@ def routes_dir(tmp_path: Path) -> Path:
     (tmp_path / "own").mkdir()
     (tmp_path / "third_party").mkdir()
     pts, times, _ = jittery_1hz_walk(length_m=2000)
-    (tmp_path / "own/timed.gpx").write_text(gpx_from_points(pts, times))
-    (tmp_path / "third_party/untimed.gpx").write_text(gpx_from_points(straight_line_points(1200, 20, climb_per_m=0.25)))
-    (tmp_path / "manifest.toml").write_text(MANIFEST)
+    (tmp_path / "own/timed.gpx").write_text(gpx_from_points(pts, times), encoding="utf-8")
+    (tmp_path / "third_party/untimed.gpx").write_text(gpx_from_points(straight_line_points(1200, 20, climb_per_m=0.25)), encoding="utf-8")
+    (tmp_path / "manifest.toml").write_text(MANIFEST, encoding="utf-8")
     return tmp_path
 
 
@@ -119,14 +119,14 @@ def test_route_needs_known_region(conn):
 
 def test_manifest_rejects_missing_terms(tmp_path):
     bad = MANIFEST.replace('terms_note = "made up for tests"', 'terms_note = ""', 1)
-    (tmp_path / "m.toml").write_text(bad)
+    (tmp_path / "m.toml").write_text(bad, encoding="utf-8")
     with pytest.raises(ValueError, match="terms_note"):
         load_manifest(tmp_path / "m.toml")
 
 
 def test_manifest_rejects_unknown_region(tmp_path):
     bad = MANIFEST.replace('region_id = "lake_louise"\nroute_shape = "loop"', 'region_id = "mars"\nroute_shape = "loop"')
-    (tmp_path / "m.toml").write_text(bad)
+    (tmp_path / "m.toml").write_text(bad, encoding="utf-8")
     with pytest.raises(ValueError, match="unknown region"):
         load_manifest(tmp_path / "m.toml")
 

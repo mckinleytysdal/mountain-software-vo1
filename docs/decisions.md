@@ -342,3 +342,24 @@ Copernicus-based part of MRDEM-30.**
 - Consequence: today every route point's terrain is MRDEM-30, from Copernicus
   (TanDEM-X, 2011-2015) with forest and settlement removal. No pipeline output
   was changed by this check.
+
+## Build-ready restructure (2026-12-17)
+
+Decided by McKinley in a short grill session.
+
+**D49. Agents build, McKinley learns after.** Claude Code or Codex builds each task end to
+end, then teaches what it built when McKinley asks or at the end of a phase. This replaces
+the stop-teach-quiz-wait rule of Prototype 0. `AGENTS.md` points Codex at the same rules as
+`CLAUDE.md`.
+
+**D50. v1 scope.** A simplified but feature-rich model centred on data aggregation, user
+input and interpretation across a few peaks (3 regions, 4 routes, up to about 6 peaks).
+Advanced methods move to an upgrade timeline (`docs/roadmap.md`). `SPEC.md` is now the v1
+spec; the Prototype 0 spec is archived at `docs/spec/prototype-0.md`.
+
+**D51. Work is organised as task briefs.** `tasks/backlog.md` orders 18 tasks in 5 phases;
+each brief in `tasks/phase-N/` has acceptance criteria and verify commands. The wording test
+now also covers `tasks/` and `.claude/`.
+
+**D52. Restructure lands as a PR stacked on PR #1**, so the Prototype 0 code review and the
+docs reshuffle stay separate.

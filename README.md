@@ -10,8 +10,12 @@ Model output is never an official warning or a verified observation; for
 avalanche conditions read the official
 [Avalanche Canada forecast](https://avalanche.ca/forecasts).
 
-- [`SPEC.md`](SPEC.md): project spec, decisions and acceptance checks
-- [`CLAUDE.md`](CLAUDE.md): working rules
+- [`SPEC.md`](SPEC.md): v1 spec (what is being built and why)
+- [`CLAUDE.md`](CLAUDE.md) / [`AGENTS.md`](AGENTS.md): working rules for coding agents
+- [`tasks/backlog.md`](tasks/backlog.md): ordered v1 work, one brief per task
+- [`docs/roadmap.md`](docs/roadmap.md): v1 phases and the upgrade timeline
+- [`docs/architecture.md`](docs/architecture.md): packages, tables, data flow
+- [`docs/kickoff-prompt.md`](docs/kickoff-prompt.md): how to start building v1 with Claude Code or Codex
 - [`docs/decisions.md`](docs/decisions.md): build decisions and why
 - [`docs/weather-data.md`](docs/weather-data.md): what the weather APIs give, including issue-time limits
 - [`docs/needs-from-mckinley.md`](docs/needs-from-mckinley.md): open questions
@@ -24,7 +28,7 @@ uv sync
 uv run pytest
 ```
 
-## Pipeline so far
+## Pipeline so far (Prototype 0)
 
 ```bash
 uv run mountain routes load          # Module 1: GPX -> 250 m route points (SQLite)

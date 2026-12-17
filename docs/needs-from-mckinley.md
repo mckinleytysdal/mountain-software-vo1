@@ -38,3 +38,16 @@ Only things Claude cannot do or decide alone. Newest at the bottom.
 - 3: 3,388 m confirmed.
 - 4: origins unknown; treated as third-party tracks.
 - 5: the review is not needed. Future field entries with the template are what count.
+
+## Open for v1 (2026-12-17)
+
+7. **Extra peaks** (task P1-02): up to 2 more per region. Suggestions: Mount Andromeda
+   (Icefield), Mount Lefroy or Mount Temple (Lake Louise), Mount Joffre or Mount French
+   (Burstall).
+8. **Avalanche Canada fixtures** (P2-01, P2-02): the API is blocked from cloud sessions. Once
+   the capture script exists, run `uv run python scripts/capture_avcan_fixtures.py` on the
+   Windows PC and commit the trimmed fixtures it writes.
+9. **Daily schedule** (P1-04): turn it on on the Windows PC now, or wait for the Mini PC.
+10. **Own observation files** (P3-01): commit them publicly or keep them local (default local).
+11. **Labels**: the B0 vs M1 comparison needs at least 10 reviewed `wind_effect` labels, from
+    field entries or reviewed MIN reports.

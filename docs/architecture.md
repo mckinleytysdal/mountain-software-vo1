@@ -1,0 +1,80 @@
+# Architecture
+
+How the code is laid out and how data moves through it. Update this file when a task adds
+a package, a table or a CLI command.
+
+## Data flow
+
+```
+ SOURCES                    INGEST (CLI)                  STORE (SQLite)              INTERPRET                 SHOW
+ GPX tracks ............... mountain routes load ........ routes, route_points ...
+ Open-Meteo HRDPS ......... mountain weather cells/ ..... weather_cells,              exposure/ (B0, M1) ...... app/streamlit_app.py
+                            backfill/collect              forecast_snapshots          conditions/ (P4) ........ (Overview, Peak, Input,
+ NRCan MRDEM-30 ........... mountain terrain compute .... terrain_features,           evaluation/ (P4) ......... Research, Data health)
+                                                          route_point_sx
+ AvCan stations ........... validation/stations.py ...... stations, station_obs
+ AvCan forecasts (P2) ..... mountain avcan forecasts .... avcan_forecasts, areas
+ MIN reports (P2) ......... mountain avcan min .......... min_submissions
+ Field obs (TOML/form) .... mountain obs load ........... observations, evidence
+ MIN label review (P3) .... app Input page .............. label_candidates
+```
+
+Raw API responses go to git-ignored `data/raw/<source>/`. The database is
+`data/processed/mountain.sqlite` (git-ignored). Nothing in `data/raw` or `data/processed`
+is committed.
+
+## Packages (`src/mountain_software/`)
+
+| Package / module | Job | Status |
+|---|---|---|
+| `cli.py` | `mountain` command (argparse sub-commands) | built |
+| `db.py` | connection, numbered `MIGRATIONS` (8 so far) | built |
+| `gpx.py`, `geo.py`, `sampling.py`, `routes.py` | GPX parse, thin, 250 m route points, manifest load | built (Module 1) |
+| `weather/` | Open-Meteo client, cell discovery, collector, backfill | built (Module 2) |
+| `terrain/` | DEM window read, slope/aspect/curvature/TPI/Sx, landform map | built (Module 3) |
+| `exposure/` | B0 baseline, M1 index, report, daily scan | built (Module 4) |
+| `observations/` | TOML schema, validation, store, nearest route point | built (Module 5) |
+| `validation/` | ridge-top station check | built |
+| `viewer/` | data queries for the app and the static viewer page | built |
+| `catalogue/` | peak and region catalogue, summit-point peaks | planned (P1-02) |
+| `health/` | data coverage, freshness and quality flags | planned (P1-01, P1-03) |
+| `avcan/` | Avalanche Canada forecasts, areas and MIN ingestion | planned (P2-01, P2-02) |
+| `labels/` | MIN label-candidate rules, review, promotion to observations | planned (P3-02) |
+| `conditions/` | conditions summary and plain-language brief | planned (P4-01, P4-02) |
+| `evaluation/` | splits, B0 vs M1 scoring, bootstrap, report | planned (P4-03) |
+
+## Tables
+
+Existing (migrations 1 to 8): `regions`, `peaks`, `routes`, `route_sources`, `route_points`,
+`weather_cells`, `route_point_cells`, `weather_fetches`, `forecast_snapshots`,
+`dem_sources`, `terrain_features`, `route_point_sx`, `exposure_scores`, `observations`,
+`observation_evidence`, `stations`, `station_obs`, `station_cells`.
+
+Planned (one migration per task, numbers assigned when built):
+
+| Table | Task | Key columns |
+|---|---|---|
+| `data_sources` | P1-03 | source_id, name, licence, url, terms_note |
+| `source_runs` | P1-03 | source_id, started_utc, finished_utc, rows, status, message |
+| `peak_points` | P1-02 | peak_id, point grid for peaks without a track |
+| `avcan_areas` | P2-01 | area_id, title, season, geometry (GeoJSON text) |
+| `avcan_forecasts` | P2-01 | area_id, date_issued_utc, valid_until_utc, title, url, raw_path |
+| `peak_forecast_areas` | P2-01 | peak_id, area_id, method |
+| `min_submissions` | P2-02 | submission_id, observed_utc, lat, lon, url, obs types, raw_path |
+| `label_candidates` | P3-02 | candidate_id, submission_id, rule_id, proposed wind_effect, evidence quote, review status |
+
+## Conventions
+
+- Times: ISO 8601 UTC strings ending in `Z` in the database.
+- Method versions: every derived row carries `method_version` (for example `m1-sx-transport-v5`).
+- Rerun without duplicates: unique indexes plus `INSERT ... ON CONFLICT DO UPDATE`.
+- Network: each source module takes a `fetch_json` function argument so tests pass a fake.
+  See `tests/fake_openmeteo.py` and `validation/stations.py` for the pattern.
+- CLI: one sub-command group per source or stage (`mountain <group> <action>`).
+- App: pages read through `viewer/data.py`-style query functions, never raw SQL in the page.
+
+## Tests
+
+`uv run pytest -q`: about 140 tests, no network. Real-data tests (`-m realdata`) skip when
+the git-ignored GPX files are missing. CI (`.github/workflows/tests.yml`) runs on every PR.
+`tests/test_wording.py` and `tests/test_repo_hygiene.py` guard the wording and data rules.

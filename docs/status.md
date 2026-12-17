@@ -1,4 +1,10 @@
-# Prototype 0 status against SPEC.md
+# Status
+
+v1 work is tracked in [`tasks/backlog.md`](../tasks/backlog.md); v1 done checks are in
+`SPEC.md` section 6. The tables below are the Prototype 0 checks (archived spec:
+[`spec/prototype-0.md`](spec/prototype-0.md)).
+
+## Prototype 0 status
 
 Updated 2026-11-19. "Passed" means checked by a command that was run; the
 command is named.

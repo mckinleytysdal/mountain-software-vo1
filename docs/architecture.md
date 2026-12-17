@@ -8,6 +8,7 @@ a package, a table or a CLI command.
 ```
  SOURCES                    INGEST (CLI)                  STORE (SQLite)              INTERPRET                 SHOW
  GPX tracks ............... mountain routes load ........ routes, route_points ...
+ Summit points (manifest) . mountain routes load ........ peak_points (+ peak_point_cells, peak_terrain_features)
  Open-Meteo HRDPS ......... mountain weather cells/ ..... weather_cells,              exposure/ (B0, M1) ...... app/streamlit_app.py
                             backfill/collect              forecast_snapshots          conditions/ (P4) ........ (Overview, Peak, Input,
  NRCan MRDEM-30 ........... mountain terrain compute .... terrain_features,           evaluation/ (P4) ......... Research, Data health)
@@ -28,7 +29,7 @@ is committed.
 | Package / module | Job | Status |
 |---|---|---|
 | `cli.py` | `mountain` command (argparse sub-commands) | built |
-| `db.py` | connection, numbered `MIGRATIONS` (8 so far) | built |
+| `db.py` | connection, numbered `MIGRATIONS` (9 so far) | built |
 | `gpx.py`, `geo.py`, `sampling.py`, `routes.py` | GPX parse, thin, 250 m route points, manifest load | built (Module 1) |
 | `weather/` | Open-Meteo client, cell discovery, collector, backfill | built (Module 2) |
 | `terrain/` | DEM window read, slope/aspect/curvature/TPI/Sx, landform map | built (Module 3) |
@@ -36,7 +37,7 @@ is committed.
 | `observations/` | TOML schema, validation, store, nearest route point | built (Module 5) |
 | `validation/` | ridge-top station check | built |
 | `viewer/` | data queries for the app and the static viewer page | built |
-| `catalogue/` | peak and region catalogue, summit-point peaks | planned (P1-02) |
+| `catalogue/` | summit-point peaks: summit grid (`peaks.py`), manifest peak checks; loaded by `mountain routes load` | built (P1-02) |
 | `health/` | data coverage, freshness and quality flags (`coverage.py`: `mountain status`) | built (P1-01); quality flags planned (P1-03) |
 | `avcan/` | Avalanche Canada forecasts, areas and MIN ingestion | planned (P2-01, P2-02) |
 | `labels/` | MIN label-candidate rules, review, promotion to observations | planned (P3-02) |
@@ -45,7 +46,8 @@ is committed.
 
 ## Tables
 
-Existing (migrations 1 to 8): `regions`, `peaks`, `routes`, `route_sources`, `route_points`,
+Existing (migrations 1 to 9): `regions`, `peaks` (with summit point since 9), `peak_points`, `peak_point_cells`,
+`peak_terrain_features`, `routes`, `route_sources`, `route_points`,
 `weather_cells`, `route_point_cells`, `weather_fetches`, `forecast_snapshots`,
 `dem_sources`, `terrain_features`, `route_point_sx`, `exposure_scores`, `observations`,
 `observation_evidence`, `stations`, `station_obs`, `station_cells`.
@@ -56,7 +58,6 @@ Planned (one migration per task, numbers assigned when built):
 |---|---|---|
 | `data_sources` | P1-03 | source_id, name, licence, url, terms_note |
 | `source_runs` | P1-03 | source_id, started_utc, finished_utc, rows, status, message |
-| `peak_points` | P1-02 | peak_id, point grid for peaks without a track |
 | `avcan_areas` | P2-01 | area_id, title, season, geometry (GeoJSON text) |
 | `avcan_forecasts` | P2-01 | area_id, date_issued_utc, valid_until_utc, title, url, raw_path |
 | `peak_forecast_areas` | P2-01 | peak_id, area_id, method |

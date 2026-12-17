@@ -13,6 +13,11 @@
 #
 # Weather backfill: `backfill_days` on a region = the last N whole UTC days;
 # `weather_dates` on a route = single trip dates.
+#
+# Summit-point peaks (P1-02, decision D55): a peak with `summit_lat` and
+# `summit_lon` gets a sample grid (the summit plus rings every 250 m out to
+# `sample_radius_m`, default 1500, on 8 bearings). It needs no GPX track.
+# `summit_source` says where the point came from.
 
 [[regions]]
 region_id = "icefield"
@@ -37,6 +42,9 @@ region_id = "icefield"
 published_elev_m = 3491
 elev_source = "SPEC.md (Mountain Project / published summit height)"
 is_11000er = true
+summit_lat = 52.180556
+summit_lon = -117.201667
+summit_source = "NRCan Canadian Geographical Names (geonames IACKP), checked 2026-12-17; a name point, not a surveyed summit"
 
 [[peaks]]
 peak_id = "victoria_north"
@@ -45,6 +53,9 @@ region_id = "lake_louise"
 published_elev_m = 3388
 elev_source = "McKinley's 11,000ers site (published north summit). SPEC.md listed ~3,464 m, which is the south (main) summit."
 is_11000er = true
+summit_lat = 51.38506
+summit_lon = -116.31259
+summit_source = "Highest point of McKinley's own North Victoria track (2026-10-16, GPX 3,392 m)"
 
 [[peaks]]
 peak_id = "sir_douglas"
@@ -53,6 +64,9 @@ region_id = "burstall"
 published_elev_m = 3406
 elev_source = "SPEC.md (TrailAmigo route page)"
 is_11000er = true
+summit_lat = 50.7225
+summit_lon = -115.338889
+summit_source = "Wikipedia 'Mount Sir Douglas' (50 43 21 N, 115 20 20 W), checked 2026-12-17; not checked against the DEM"
 
 [[routes]]
 route_id = "silverhorn"

@@ -137,23 +137,39 @@ def discover_cells(
     route_ids: list[str] | None = None,
     batch_size: int = BATCH_SIZE,
     sleep: Callable[[float], None] = time.sleep,
+    peak_ids: list[str] | None = None,
 ) -> Report:
-    """Ask the API which grid cell each route point belongs to.
+    """Ask the API which grid cell each route point and peak point belongs to.
 
-    We send the route point coordinates (many per request) and read back the
+    We send the point coordinates (many per request) and read back the
     grid coordinates the API actually used. Distinct grid coordinates are
     distinct cells. Points that already have a cell are skipped, so this is
     cheap to rerun.
+
+    Two point sources: route points, and the summit grids of peaks
+    (``peak_points``). With neither ``route_ids`` nor ``peak_ids`` every point
+    is processed; with one or both, only the named routes and peaks are, so a
+    route-limited run behaves as before.
     """
     report = Report()
-    sql = """SELECT rp.route_id, rp.seq, rp.lat, rp.lon, rp.ele_gpx_m FROM route_points rp
+    sql = """SELECT 'route' AS kind, rp.route_id AS owner, rp.seq AS seq, rp.lat, rp.lon, rp.ele_gpx_m FROM route_points rp
              LEFT JOIN route_point_cells c ON c.route_id = rp.route_id AND c.seq = rp.seq AND c.model = ?
              WHERE c.cell_id IS NULL"""
     args: list[Any] = [model]
     if route_ids:
         sql += f" AND rp.route_id IN ({','.join('?' * len(route_ids))})"
         args += route_ids
-    todo = conn.execute(sql + " ORDER BY rp.route_id, rp.seq", args).fetchall()
+    todo = list(conn.execute(sql + " ORDER BY rp.route_id, rp.seq", args).fetchall()) if route_ids or not peak_ids else []
+    if peak_ids or not route_ids:
+        psql = """SELECT 'peak' AS kind, pp.peak_id AS owner, pp.point_id AS seq, pp.lat, pp.lon, NULL AS ele_gpx_m
+                  FROM peak_points pp
+                  LEFT JOIN peak_point_cells c ON c.peak_id = pp.peak_id AND c.point_id = pp.point_id AND c.model = ?
+                  WHERE c.cell_id IS NULL"""
+        pargs: list[Any] = [model]
+        if peak_ids:
+            psql += f" AND pp.peak_id IN ({','.join('?' * len(peak_ids))})"
+            pargs += peak_ids
+        todo += conn.execute(psql + " ORDER BY pp.peak_id, pp.point_id", pargs).fetchall()
     before = conn.execute("SELECT COUNT(*) FROM weather_cells WHERE model = ?", (model,)).fetchone()[0]
 
     for batch in _chunks(todo, batch_size):
@@ -176,6 +192,16 @@ def discover_cells(
             _record_fetch(conn, om.FORECAST_URL, "cell_discovery", params, raw_path, digest, None, ISSUE_NOTE_DISCOVERY, series)
             for point, s in zip(batch, series):
                 cell_id = get_or_create_cell(conn, model, s.grid_lat, s.grid_lon, s.elevation_m)
+                if point["kind"] == "peak":
+                    conn.execute(
+                        """INSERT INTO peak_point_cells (peak_id, point_id, model, cell_id, distance_to_cell_m,
+                            method_version) VALUES (?, ?, ?, ?, ?, ?)
+                           ON CONFLICT(peak_id, point_id, model) DO UPDATE SET cell_id = excluded.cell_id,
+                            distance_to_cell_m = excluded.distance_to_cell_m, method_version = excluded.method_version""",
+                        (point["owner"], point["seq"], model, cell_id,
+                         haversine_m(point["lat"], point["lon"], s.grid_lat, s.grid_lon), CELL_METHOD_VERSION),
+                    )
+                    continue
                 offset = None
                 if point["ele_gpx_m"] is not None and s.elevation_m is not None:
                     offset = point["ele_gpx_m"] - s.elevation_m
@@ -186,7 +212,7 @@ def discover_cells(
                         distance_to_cell_m = excluded.distance_to_cell_m, ele_offset_gpx_m = excluded.ele_offset_gpx_m,
                         method_version = excluded.method_version""",
                     (
-                        point["route_id"],
+                        point["owner"],
                         point["seq"],
                         model,
                         cell_id,
@@ -207,15 +233,22 @@ class Cell:
     lon: float
 
 
+# Every (region, cell) pair in use: cells of route points and of peak summit grids.
+_REGION_CELLS = """SELECT r.region_id, rpc.cell_id, rpc.model FROM route_point_cells rpc
+                     JOIN routes r ON r.route_id = rpc.route_id
+                   UNION
+                   SELECT p.region_id, ppc.cell_id, ppc.model FROM peak_point_cells ppc
+                     JOIN peaks p ON p.peak_id = ppc.peak_id"""
+
+
 def cells_for(conn: sqlite3.Connection, region_ids: list[str] | None = None, model: str = om.MODEL) -> list[Cell]:
-    """Unique cells used by the routes of the given regions (all regions if None)."""
-    sql = """SELECT DISTINCT wc.cell_id, wc.grid_lat, wc.grid_lon FROM weather_cells wc
-             JOIN route_point_cells rpc ON rpc.cell_id = wc.cell_id
-             JOIN routes r ON r.route_id = rpc.route_id
+    """Unique cells used by the routes and summit-grid peaks of the given regions (all regions if None)."""
+    sql = f"""SELECT DISTINCT wc.cell_id, wc.grid_lat, wc.grid_lon FROM weather_cells wc
+             JOIN ({_REGION_CELLS}) rc ON rc.cell_id = wc.cell_id
              WHERE wc.model = ?"""
     args: list[Any] = [model]
     if region_ids:
-        sql += f" AND r.region_id IN ({','.join('?' * len(region_ids))})"
+        sql += f" AND rc.region_id IN ({','.join('?' * len(region_ids))})"
         args += region_ids
     rows = conn.execute(sql + " ORDER BY wc.cell_id", args).fetchall()
     return [Cell(r[0], r[1], r[2]) for r in rows]
@@ -223,8 +256,8 @@ def cells_for(conn: sqlite3.Connection, region_ids: list[str] | None = None, mod
 
 def cell_counts_by_region(conn: sqlite3.Connection, model: str = om.MODEL) -> dict[str, int]:
     rows = conn.execute(
-        """SELECT r.region_id, COUNT(DISTINCT rpc.cell_id) FROM route_point_cells rpc
-           JOIN routes r ON r.route_id = rpc.route_id WHERE rpc.model = ? GROUP BY r.region_id""",
+        f"""SELECT rc.region_id, COUNT(DISTINCT rc.cell_id) FROM ({_REGION_CELLS}) rc
+            WHERE rc.model = ? GROUP BY rc.region_id""",
         (model,),
     ).fetchall()
     return {r[0]: r[1] for r in rows}

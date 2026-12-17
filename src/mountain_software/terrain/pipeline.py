@@ -107,6 +107,29 @@ def upsert_dem_source(conn: sqlite3.Connection, grid: demmod.DemGrid) -> int:
     return int(cur.lastrowid)
 
 
+def _feature_values(grid: demmod.DemGrid, g: TerrainGrids, row: float, col: float, cv: float) -> tuple:
+    """Terrain values at one point, in ``terrain_features`` column order (dem_elev_m .. landform_class)."""
+    elev = tf.bilinear(grid.z, row, col)
+    aspect_g = _num(_nearest(g.aspect_grid, row, col))
+    return (
+        _num(elev),
+        _num(tf.bilinear(g.slope, row, col)),
+        None if aspect_g is None else float(tf.grid_to_true_deg(aspect_g, cv)),
+        cv,
+        _num(tf.bilinear(g.curvature, row, col)),
+        _num(tf.bilinear(g.tpi_small, row, col)),
+        _num(tf.bilinear(g.tpi_large, row, col)),
+        _num(tf.bilinear(g.tpi_small_std, row, col)),
+        _num(tf.bilinear(g.tpi_large_std, row, col)),
+        _nearest(g.slope_position, row, col) or None,
+        _nearest(g.landform, row, col) or None,
+    )
+
+
+_FEATURE_COLUMNS = """dem_elev_m, slope_deg, aspect_true_deg, convergence_deg, curvature_per_m, tpi_small_m,
+    tpi_large_m, tpi_small_std, tpi_large_std, slope_position, landform_class"""
+
+
 def route_terrain(
     conn: sqlite3.Connection,
     route_id: str,
@@ -145,33 +168,14 @@ def route_terrain(
         n_outside = 0
         for r, x, y, cv in zip(pts, xs, ys, conv):
             row, col = grid.rowcol(x, y)
-            elev = tf.bilinear(grid.z, row, col)
-            if not math.isfinite(elev):
+            values = _feature_values(grid, g, row, col, cv)
+            if values[0] is None:
                 n_outside += 1
-            aspect_g = _num(_nearest(g.aspect_grid, row, col))
             conn.execute(
-                """INSERT INTO terrain_features (route_id, seq, dem_id, dem_elev_m, slope_deg, aspect_true_deg,
-                    convergence_deg, curvature_per_m, tpi_small_m, tpi_large_m, tpi_small_std, tpi_large_std,
-                    slope_position, landform_class, surface_class, params_json, method_version)
+                f"""INSERT INTO terrain_features (route_id, seq, dem_id, {_FEATURE_COLUMNS}, surface_class,
+                    params_json, method_version)
                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'unknown', ?, ?)""",
-                (
-                    route_id,
-                    r["seq"],
-                    dem_id,
-                    _num(elev),
-                    _num(tf.bilinear(g.slope, row, col)),
-                    None if aspect_g is None else float(tf.grid_to_true_deg(aspect_g, cv)),
-                    cv,
-                    _num(tf.bilinear(g.curvature, row, col)),
-                    _num(tf.bilinear(g.tpi_small, row, col)),
-                    _num(tf.bilinear(g.tpi_large, row, col)),
-                    _num(tf.bilinear(g.tpi_small_std, row, col)),
-                    _num(tf.bilinear(g.tpi_large_std, row, col)),
-                    _nearest(g.slope_position, row, col) or None,
-                    _nearest(g.landform, row, col) or None,
-                    params_json,
-                    METHOD_VERSION,
-                ),
+                (route_id, r["seq"], dem_id, *values, params_json, METHOD_VERSION),
             )
             rows = []
             for dmax in p.sx_dmax_m:
@@ -186,6 +190,58 @@ def route_terrain(
             )
     return {
         "route_id": route_id,
+        "dem_id": dem_id,
+        "points": len(pts),
+        "points_outside_dem": n_outside,
+        "dem_shape": grid.z.shape,
+        "convergence_deg_mean": float(np.mean(conv)),
+    }
+
+
+def peak_terrain(
+    conn: sqlite3.Connection,
+    peak_id: str,
+    dem_path: Path | None = None,
+    dem_dir: Path = demmod.DEFAULT_DEM_DIR,
+    params: TerrainParams | None = None,
+) -> dict:
+    """Compute and store terrain features for every point of one peak's summit grid.
+
+    Same grids and values as :func:`route_terrain`, written to
+    ``peak_terrain_features``. Sx is not computed for peak points yet: no
+    v1 task uses it, and it is the slowest step.
+    """
+    p = params or TerrainParams()
+    pts = conn.execute(
+        "SELECT point_id, lat, lon FROM peak_points WHERE peak_id = ? ORDER BY point_id", (peak_id,)
+    ).fetchall()
+    if not pts:
+        raise ValueError(f"peak {peak_id} has no peak points; load routes (and the summit point) first")
+    lats = [r["lat"] for r in pts]
+    lons = [r["lon"] for r in pts]
+    if dem_path is None:
+        dem_path = demmod.fetch_window(*bbox_with_buffer(lats, lons, p.buffer_m), name=f"peak_{peak_id}_mrdem30", dem_dir=dem_dir)
+    grid = demmod.read_grid(dem_path)
+    g = compute_grids(grid, p)
+    xs, ys = demmod.project_points(lons, lats, grid.crs)
+    conv = demmod.convergence_deg(lons, lats, grid.crs)
+    params_json = json.dumps(asdict(p), sort_keys=True)
+    with conn:
+        dem_id = upsert_dem_source(conn, grid)
+        conn.execute("DELETE FROM peak_terrain_features WHERE peak_id = ?", (peak_id,))
+        n_outside = 0
+        for r, x, y, cv in zip(pts, xs, ys, conv):
+            values = _feature_values(grid, g, *grid.rowcol(x, y), cv)
+            if values[0] is None:
+                n_outside += 1
+            conn.execute(
+                f"""INSERT INTO peak_terrain_features (peak_id, point_id, dem_id, {_FEATURE_COLUMNS}, surface_class,
+                    params_json, method_version)
+                   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'unknown', ?, ?)""",
+                (peak_id, r["point_id"], dem_id, *values, params_json, METHOD_VERSION),
+            )
+    return {
+        "peak_id": peak_id,
         "dem_id": dem_id,
         "points": len(pts),
         "points_outside_dem": n_outside,

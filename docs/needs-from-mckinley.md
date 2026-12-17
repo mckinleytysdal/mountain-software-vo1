@@ -41,9 +41,14 @@ Only things Claude cannot do or decide alone. Newest at the bottom.
 
 ## Open for v1 (2026-12-17)
 
-7. **Extra peaks** (task P1-02): up to 2 more per region. Suggestions: Mount Andromeda
-   (Icefield), Mount Lefroy or Mount Temple (Lake Louise), Mount Joffre or Mount French
-   (Burstall).
+7. **Extra peaks** (task P1-02): up to 2 more per region. P1-02 is built, so a new peak is
+   only a `[[peaks]]` entry with `summit_lat`, `summit_lon` and `summit_source` in
+   `data/routes/manifest.toml`; no GPX needed. Candidates (pick up to 2 per region):
+   - Icefield: Mount Andromeda, Mount Kitchener
+   - Lake Louise: Mount Lefroy, Mount Temple
+   - Burstall: Mount Joffre, Mount French
+   Also check the summit points Claude used for Athabasca (NRCan name point) and Sir Douglas
+   (Wikipedia); North Victoria's is the top of your own track.
 8. **Avalanche Canada fixtures** (P2-01, P2-02): the API is blocked from cloud sessions. Once
    the capture script exists, run `uv run python scripts/capture_avcan_fixtures.py` on the
    Windows PC and commit the trimmed fixtures it writes.

@@ -30,7 +30,7 @@ class CoverageRow:
     region_id: str
     peak_id: str | None
     peak_name: str | None
-    route_id: str
+    route_id: str | None  # None for a peak's summit grid
     route_name: str
     route_points: int
     cells: int
@@ -41,6 +41,7 @@ class CoverageRow:
     exposure_runs: int
     observations: int
     labelled_observations: int
+    kind: str = "route"  # "route" or "summit_grid"
     flags: tuple[str, ...] = ()
     notes: tuple[str, ...] = field(default=())
 
@@ -59,20 +60,46 @@ def _fmt_utc(when: datetime) -> str:
     return when.astimezone(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
-def _newest_forecast(conn: sqlite3.Connection, route_id: str, now_stamp: str) -> tuple[str | None, str | None]:
+ROUTE_CELLS = "SELECT cell_id FROM route_point_cells WHERE route_id = ?"
+PEAK_CELLS = "SELECT cell_id FROM peak_point_cells WHERE peak_id = ?"
+
+
+def _newest_forecast(conn: sqlite3.Connection, cells_sql: str, owner: str, now_stamp: str) -> tuple[str | None, str | None]:
     """Newest single-run issue time and the newest valid hour of runs issued by ``now``.
 
-    Runs issued after ``now`` are ignored, so a past ``now`` sees only what
-    was published by then.
+    ``cells_sql`` selects the cells of one route or one summit grid. Runs
+    issued after ``now`` are ignored, so a past ``now`` sees only what was
+    published by then.
     """
     row = conn.execute(
-        """SELECT MAX(f.issue_time_utc), MAX(f.valid_time_utc)
+        f"""SELECT MAX(f.issue_time_utc), MAX(f.valid_time_utc)
            FROM forecast_snapshots f
            WHERE f.product = 'single_run' AND f.issue_time_utc <= ?
-             AND f.cell_id IN (SELECT cell_id FROM route_point_cells WHERE route_id = ?)""",
-        (now_stamp, route_id),
+             AND f.cell_id IN ({cells_sql})""",
+        (now_stamp, owner),
     ).fetchone()
     return row[0], row[1]
+
+
+def _flags(cells: int, terrain: int, issue: str | None, age: float | None) -> tuple[tuple[str, ...], tuple[str, ...]]:
+    flags, notes = [], []
+    if not cells:
+        notes.append("no weather cells")
+    if not terrain:
+        notes.append("no terrain features")
+    if notes:
+        flags.append("missing")
+    if issue is None:
+        flags.append("stale")
+        notes.append("no single-run forecast stored")
+    elif age is not None and age > STALE_AFTER_HOURS:
+        flags.append("stale")
+        notes.append(f"newest run issued {age:.0f} h ago (limit {STALE_AFTER_HOURS:.0f} h)")
+    return tuple(flags), tuple(notes)
+
+
+def _age(now_utc: datetime, issue: str | None) -> float | None:
+    return round((now_utc - _parse_utc(issue)).total_seconds() / 3600.0, 1) if issue else None
 
 
 def _count(conn: sqlite3.Connection, sql: str, args: tuple) -> int:
@@ -80,7 +107,10 @@ def _count(conn: sqlite3.Connection, sql: str, args: tuple) -> int:
 
 
 def coverage(conn: sqlite3.Connection, now_utc: datetime) -> list[CoverageRow]:
-    """One :class:`CoverageRow` per loaded route, ordered by region and route.
+    """One :class:`CoverageRow` per loaded route, then one per peak summit grid.
+
+    Routes come first, ordered by region and route; summit grids follow,
+    ordered by region and peak.
 
     Flags:
     - ``missing``: the route has no weather cells or no terrain features.
@@ -101,8 +131,8 @@ def coverage(conn: sqlite3.Connection, now_utc: datetime) -> list[CoverageRow]:
     out = []
     for r in routes_summary(conn):
         route_id = r["route_id"]
-        issue, valid = _newest_forecast(conn, route_id, now_stamp)
-        age = round((now_utc - _parse_utc(issue)).total_seconds() / 3600.0, 1) if issue else None
+        issue, valid = _newest_forecast(conn, ROUTE_CELLS, route_id, now_stamp)
+        age = _age(now_utc, issue)
         terrain = _count(conn, "SELECT COUNT(*) FROM terrain_features WHERE route_id = ?", (route_id,))
         runs = _count(
             conn,
@@ -116,19 +146,7 @@ def coverage(conn: sqlite3.Connection, now_utc: datetime) -> list[CoverageRow]:
             f"SELECT COUNT(*) FROM observations WHERE {obs_where} AND wind_effect IN ({marks})",
             (route_id, route_id, *labelled),
         )
-        flags, notes = [], []
-        if not r["cells"]:
-            notes.append("no weather cells")
-        if not terrain:
-            notes.append("no terrain features")
-        if notes:
-            flags.append("missing")
-        if issue is None:
-            flags.append("stale")
-            notes.append("no single-run forecast stored")
-        elif age > STALE_AFTER_HOURS:
-            flags.append("stale")
-            notes.append(f"newest run issued {age:.0f} h ago (limit {STALE_AFTER_HOURS:.0f} h)")
+        flags, notes = _flags(int(r["cells"]), terrain, issue, age)
         peak_id, peak_name = peaks.get(route_id, (None, None))
         out.append(
             CoverageRow(
@@ -136,14 +154,46 @@ def coverage(conn: sqlite3.Connection, now_utc: datetime) -> list[CoverageRow]:
                 route_name=r["name"], route_points=int(r["route_points"]), cells=int(r["cells"]),
                 newest_valid_utc=valid, newest_issue_utc=issue, data_age_hours=age, terrain_rows=terrain,
                 exposure_runs=runs, observations=n_obs, labelled_observations=n_lab,
-                flags=tuple(flags), notes=tuple(notes),
+                flags=flags, notes=notes,
+            )
+        )
+    out.extend(_summit_grids(conn, now_utc, now_stamp, labelled, marks))
+    return out
+
+
+def _summit_grids(conn: sqlite3.Connection, now_utc: datetime, now_stamp: str, labelled: tuple, marks: str) -> list[CoverageRow]:
+    """Coverage of each peak's summit grid (peaks with rows in ``peak_points``)."""
+    peaks = conn.execute(
+        """SELECT p.peak_id, p.name, p.region_id, COUNT(pp.point_id) AS n FROM peaks p
+           JOIN peak_points pp ON pp.peak_id = p.peak_id
+           GROUP BY p.peak_id ORDER BY p.region_id, p.peak_id"""
+    ).fetchall()
+    out = []
+    for peak_id, name, region_id, n_points in peaks:
+        cells = _count(conn, "SELECT COUNT(DISTINCT cell_id) FROM peak_point_cells WHERE peak_id = ?", (peak_id,))
+        terrain = _count(conn, "SELECT COUNT(*) FROM peak_terrain_features WHERE peak_id = ?", (peak_id,))
+        issue, valid = _newest_forecast(conn, PEAK_CELLS, peak_id, now_stamp)
+        age = _age(now_utc, issue)
+        # Observations tied to the peak but to no route belong to its summit grid.
+        obs_where = "peak_id = ? AND route_id IS NULL AND nearest_route_id IS NULL"
+        n_obs = _count(conn, f"SELECT COUNT(*) FROM observations WHERE {obs_where}", (peak_id,))
+        n_lab = _count(
+            conn, f"SELECT COUNT(*) FROM observations WHERE {obs_where} AND wind_effect IN ({marks})", (peak_id, *labelled)
+        )
+        flags, notes = _flags(cells, terrain, issue, age)
+        out.append(
+            CoverageRow(
+                region_id=region_id, peak_id=peak_id, peak_name=name, route_id=None, route_name="summit grid",
+                route_points=int(n_points), cells=cells, newest_valid_utc=valid, newest_issue_utc=issue,
+                data_age_hours=age, terrain_rows=terrain, exposure_runs=0, observations=n_obs,
+                labelled_observations=n_lab, kind="summit_grid", flags=flags, notes=notes,
             )
         )
     return out
 
 
 COLUMNS = (
-    ("region", 18), ("peak", 18), ("route", 26), ("pts", 5), ("cells", 5), ("newest issue (UTC)", 20),
+    ("region", 18), ("peak", 18), ("route or grid", 30), ("pts", 5), ("cells", 5), ("newest issue (UTC)", 20),
     ("age h", 6), ("newest valid (UTC)", 20), ("terrain", 7), ("runs", 4), ("obs", 4), ("lab", 4), ("flags", 14),
 )
 
@@ -152,6 +202,10 @@ def render_table(rows: list[CoverageRow], now_utc: datetime) -> str:
     """Fixed-width text table for the terminal."""
     if not rows:
         return "no routes loaded"
+
+    def label(r: CoverageRow) -> str:
+        return r.route_id if r.kind == "route" else f"{r.peak_id} (summit grid)"
+
 
     def cell(value, width: int) -> str:
         text = "-" if value is None or value == "" else str(value)
@@ -162,12 +216,12 @@ def render_table(rows: list[CoverageRow], now_utc: datetime) -> str:
     lines.append("  ".join("-" * w for _, w in COLUMNS))
     for r in rows:
         values = (
-            r.region_id, r.peak_id, r.route_id, r.route_points, r.cells, r.newest_issue_utc,
+            r.region_id, r.peak_id, label(r), r.route_points, r.cells, r.newest_issue_utc,
             None if r.data_age_hours is None else f"{r.data_age_hours:.1f}", r.newest_valid_utc,
             r.terrain_rows, r.exposure_runs, r.observations, r.labelled_observations, ",".join(r.flags) or "ok",
         )
         lines.append("  ".join(cell(v, w) for v, (_, w) in zip(values, COLUMNS)).rstrip())
-    notes = [(r.route_id, n) for r in rows for n in r.notes]
+    notes = [(label(r), n) for r in rows for n in r.notes]
     if notes:
         lines.append("")
         lines.extend(f"{route_id}: {note}" for route_id, note in notes)

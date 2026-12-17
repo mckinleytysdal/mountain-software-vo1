@@ -316,6 +316,61 @@ MIGRATIONS: list[str] = [
         PRIMARY KEY (station_id, model)
     );
     """,
+    # 9: P1-02, summit-point peaks: a sample grid around a summit stands in for a route
+    """
+    ALTER TABLE peaks ADD COLUMN summit_lat REAL;
+    ALTER TABLE peaks ADD COLUMN summit_lon REAL;
+    ALTER TABLE peaks ADD COLUMN sample_radius_m REAL;
+    ALTER TABLE peaks ADD COLUMN summit_source TEXT;
+
+    -- Ring 0 is the summit; ring k lies k * spacing metres out on each bearing.
+    CREATE TABLE peak_points (
+        peak_id          TEXT NOT NULL REFERENCES peaks(peak_id) ON DELETE CASCADE,
+        point_id         INTEGER NOT NULL,
+        ring             INTEGER NOT NULL CHECK (ring >= 0),
+        ring_m           REAL NOT NULL,
+        bearing_deg      REAL,
+        lat              REAL NOT NULL,
+        lon              REAL NOT NULL,
+        method_version   TEXT NOT NULL,
+        PRIMARY KEY (peak_id, point_id)
+    );
+
+    -- Which weather cell each peak point falls in (same meaning as route_point_cells).
+    CREATE TABLE peak_point_cells (
+        peak_id              TEXT NOT NULL,
+        point_id             INTEGER NOT NULL,
+        model                TEXT NOT NULL,
+        cell_id              INTEGER NOT NULL REFERENCES weather_cells(cell_id),
+        distance_to_cell_m   REAL NOT NULL,
+        method_version       TEXT NOT NULL,
+        PRIMARY KEY (peak_id, point_id, model),
+        FOREIGN KEY (peak_id, point_id) REFERENCES peak_points(peak_id, point_id) ON DELETE CASCADE
+    );
+
+    -- Terrain at each peak point (same columns and meaning as terrain_features).
+    CREATE TABLE peak_terrain_features (
+        peak_id             TEXT NOT NULL,
+        point_id            INTEGER NOT NULL,
+        dem_id              INTEGER NOT NULL REFERENCES dem_sources(dem_id),
+        dem_elev_m          REAL,
+        slope_deg           REAL,
+        aspect_true_deg     REAL,
+        convergence_deg     REAL NOT NULL,
+        curvature_per_m     REAL,
+        tpi_small_m         REAL,
+        tpi_large_m         REAL,
+        tpi_small_std       REAL,
+        tpi_large_std       REAL,
+        slope_position      TEXT,
+        landform_class      TEXT,
+        surface_class       TEXT NOT NULL DEFAULT 'unknown',
+        params_json         TEXT NOT NULL,
+        method_version      TEXT NOT NULL,
+        PRIMARY KEY (peak_id, point_id, dem_id),
+        FOREIGN KEY (peak_id, point_id) REFERENCES peak_points(peak_id, point_id) ON DELETE CASCADE
+    );
+    """,
 ]
 
 

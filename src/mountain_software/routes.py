@@ -20,6 +20,7 @@ from typing import Any
 from zoneinfo import ZoneInfo
 
 from . import gpx as gpxmod
+from .catalogue.peaks import DEFAULT_RADIUS_M, check_peaks, load_peak_points
 from .geo import elevation_gain_m, path_length_m
 from .sampling import DEFAULT_SPACING_M, RoutePoint, resample
 from .sampling import METHOD_VERSION as SAMPLING_VERSION
@@ -99,9 +100,12 @@ def load_manifest(path: Path = DEFAULT_MANIFEST) -> dict[str, Any]:
     for r in manifest.get("routes", []):
         if r["region_id"] not in regions:
             raise ValueError(f"route {r['route_id']} names unknown region {r['region_id']}")
+        if r.get("peak_id") and r["peak_id"] not in {p["peak_id"] for p in manifest.get("peaks", [])}:
+            raise ValueError(f"route {r['route_id']} names unknown peak {r['peak_id']}")
         for key in ("source", "download_date", "terms_note", "file"):
             if not str(r.get(key, "")).strip():
                 raise ValueError(f"route {r['route_id']} is missing '{key}'")
+    check_peaks(manifest)
     return manifest
 
 
@@ -129,11 +133,14 @@ def upsert_regions_and_peaks(conn: sqlite3.Connection, manifest: dict[str, Any])
             )
         for p in manifest.get("peaks", []):
             conn.execute(
-                "INSERT INTO peaks (peak_id, name, region_id, published_elev_m, elev_source, is_11000er, notes) "
-                "VALUES (?, ?, ?, ?, ?, ?, ?) "
+                "INSERT INTO peaks (peak_id, name, region_id, published_elev_m, elev_source, is_11000er, notes, "
+                "summit_lat, summit_lon, sample_radius_m, summit_source) "
+                "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) "
                 "ON CONFLICT(peak_id) DO UPDATE SET name = excluded.name, region_id = excluded.region_id, "
                 "published_elev_m = excluded.published_elev_m, elev_source = excluded.elev_source, "
-                "is_11000er = excluded.is_11000er, notes = excluded.notes",
+                "is_11000er = excluded.is_11000er, notes = excluded.notes, summit_lat = excluded.summit_lat, "
+                "summit_lon = excluded.summit_lon, sample_radius_m = excluded.sample_radius_m, "
+                "summit_source = excluded.summit_source",
                 (
                     p["peak_id"],
                     p["name"],
@@ -142,6 +149,10 @@ def upsert_regions_and_peaks(conn: sqlite3.Connection, manifest: dict[str, Any])
                     p.get("elev_source"),
                     int(bool(p.get("is_11000er", False))),
                     p.get("notes"),
+                    p.get("summit_lat"),
+                    p.get("summit_lon"),
+                    p.get("sample_radius_m", DEFAULT_RADIUS_M if "summit_lat" in p else None),
+                    p.get("summit_source"),
                 ),
             )
 
@@ -225,6 +236,8 @@ class LoadResult:
     loaded: dict[str, ProcessedTrack] = field(default_factory=dict)
     missing: dict[str, Path] = field(default_factory=dict)
     unchanged: list[str] = field(default_factory=list)
+    # peak_id -> points written, or None when the summit grid was unchanged
+    peak_points: dict[str, int | None] = field(default_factory=dict)
 
 
 def load_all(
@@ -244,7 +257,7 @@ def load_all(
     manifest = load_manifest(manifest_path)
     routes_dir = routes_dir or manifest_path.parent
     upsert_regions_and_peaks(conn, manifest)
-    result = LoadResult()
+    result = LoadResult(peak_points=load_peak_points(conn, manifest))
     for entry in manifest.get("routes", []):
         path = track_path(entry, routes_dir)
         if not path.exists():

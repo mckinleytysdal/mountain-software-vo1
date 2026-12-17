@@ -12,7 +12,7 @@ Status values: `todo`, `doing`, `blocked` (say why), `done`.
 | ID | Task | Size | Depends on | Status | Brief |
 |---|---|---|---|---|---|
 | P1-01 | `mountain status`: data coverage and freshness | M | - | done | [brief](phase-1/P1-01-data-health-status.md) |
-| P1-02 | Peak catalogue and summit-point peaks | M | P1-01 | todo | [brief](phase-1/P1-02-peak-catalogue.md) |
+| P1-02 | Peak catalogue and summit-point peaks | M | P1-01 | done | [brief](phase-1/P1-02-peak-catalogue.md) |
 | P1-03 | Source registry, run log and quality flags | M | P1-01 | todo | [brief](phase-1/P1-03-source-registry-quality.md) |
 | P1-04 | Daily run script (Windows and Mini PC) | S | P1-03 | todo | [brief](phase-1/P1-04-daily-run-script.md) |
 
@@ -52,7 +52,7 @@ Status values: `todo`, `doing`, `blocked` (say why), `done`.
 
 ## Needs McKinley (blocking or soon)
 
-- P1-02: which extra peaks (up to 2 per region).
+- P1-02: which extra peaks (up to 2 per region). Feature built; adding a peak is a manifest entry (see `docs/needs-from-mckinley.md` item 7).
 - P1-04: turn the daily schedule on now (Windows) or wait for the Mini PC.
 - P2-01 / P2-02: run `scripts/capture_avcan_fixtures.py` on the Windows PC (the API is blocked from cloud sessions).
 - P3-01: commit own observation files publicly, or keep them local.

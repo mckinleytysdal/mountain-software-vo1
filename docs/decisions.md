@@ -386,3 +386,24 @@ point. An observation belongs to a route when its `route_id` matches, or, when i
 `route_id`, when its nearest route point is on that route. The labelled wind-effect values
 (`loaded`, `scoured`, `mixed`, `none_seen`) are now one shared constant in `viewer/data.py`.
 `coverage(conn, now_utc)` takes the time as an argument so tests never depend on the clock.
+
+**D55. Summit-point peaks (P1-02).** A peak with `summit_lat`, `summit_lon` and
+`summit_source` in the manifest gets a sample grid: the summit (ring 0) plus rings every
+250 m out to `sample_radius_m` (default 1,500 m, inclusive) on 8 bearings (N, NE, ... NW),
+49 points by default, on a sphere (`catalogue/peaks.py`, method `summit-grid-v1`). Why: 250 m
+matches the route-point spacing, 8 bearings cover every aspect class that B0 uses, and 1.5 km
+reaches the upper slopes of a Rockies summit block without running into the next valley; at
+HRDPS's ~2.5 km cells the grid touches 1 to 4 cells. The grid lives in its own tables
+(`peak_points`, `peak_point_cells`, `peak_terrain_features`, migration 9) because the existing
+link tables have foreign keys to `route_points`; route behaviour is unchanged. Cell discovery
+and terrain compute share their sampling code between both point sources. `cells_for` now
+includes summit-grid cells, so `weather collect` also fetches them (a few more cells per
+region). Sx is not computed for peak points (no v1 task needs it yet). A grid is rebuilt only
+when its points change; rebuilding drops its cells and terrain through the foreign keys, as a
+route reload does. The brief said "the 4 existing peaks"; the manifest has 3 (Athabasca,
+Victoria North, Sir Douglas). French-Haig-Robertson is a traverse with no `peak_id`, so no
+fourth summit was invented. Summit sources: Victoria North = highest point of McKinley's own
+track (51.38506, -116.31259); Athabasca = NRCan geographical name point (52.180556,
+-117.201667); Sir Douglas = Wikipedia (50.7225, -115.338889). The last two are name points,
+good to about 100 m, and were not checked against the DEM. A route that names a `peak_id`
+not in `[[peaks]]` is now a manifest error.

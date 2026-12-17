@@ -22,12 +22,12 @@ Let a peak exist in the database without a GPX track (summit point plus a small 
 
 ## Acceptance criteria
 
-- [ ] Existing route tests pass unchanged.
-- [ ] A peak with only a summit point gets peak points, weather cells and terrain features from fixtures.
-- [ ] Rerunning the load makes no duplicate rows.
-- [ ] `mountain status` lists summit-point peaks.
-- [ ] `uv run pytest -q` passes; `tests/test_wording.py` passes.
-- [ ] Decisions recorded in `docs/decisions.md`; `docs/architecture.md` updated if a table, package or command was added.
+- [x] Existing route tests pass unchanged.
+- [x] A peak with only a summit point gets peak points, weather cells and terrain features from fixtures.
+- [x] Rerunning the load makes no duplicate rows.
+- [x] `mountain status` lists summit-point peaks.
+- [x] `uv run pytest -q` passes; `tests/test_wording.py` passes.
+- [x] Decisions recorded in `docs/decisions.md`; `docs/architecture.md` updated if a table, package or command was added.
 
 ## Verify
 

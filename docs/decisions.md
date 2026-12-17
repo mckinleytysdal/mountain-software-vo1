@@ -426,3 +426,18 @@ upsert with good values clears the flag. Precipitation and geopotential height a
 checked (the brief did not ask for them). `mountain status` shows a flagged-row count per
 route or summit grid and a "sources (last run)" section; `--json` stays a list of route and
 grid objects (each with `flagged_rows`) so its P1-01 shape does not change.
+
+**D57. One guarded daily round, nothing scheduled (P1-04).** `mountain daily` runs a fixed
+list of steps in order: weather now, then Avalanche Canada forecasts, MIN and stations, which
+are listed as "not built yet" until P2-01 to P2-03 fill them in. `mountain daily` writes the
+`source_runs` row for each step itself (the collector's own logging is switched off there with
+`log_run=False`), so every step gives exactly one row even when it raises; an exception is
+caught, logged as `failed`, and the next step runs. The exit code is 0 only when every step
+that ran was `ok` (`partial` or `failed` give 1), so a scheduler can see a bad round. The
+weather step runs cell discovery before collecting, so peaks or routes added since the last
+round get cells without a manual step; discovery makes no calls when nothing is new.
+`scripts/daily.ps1` finds `uv` on PATH or in `~\.uv\bin`, appends all output to
+`data/logs/daily.log` (git-ignored, hygiene test) and keeps `$ErrorActionPreference =
+'Continue'`, because 'Stop' would end the script on any stderr line in Windows PowerShell 5.1
+before the exit code is logged. The Windows Task Scheduler and systemd recipes are in
+`docs/minipc-setup.md`; a test checks that no code in `src/` or `scripts/` calls a scheduler.

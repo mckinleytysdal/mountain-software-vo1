@@ -189,6 +189,22 @@ def cmd_status(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_daily(args: argparse.Namespace) -> int:
+    from .daily import default_steps, describe, run_daily
+
+    steps = default_steps(raw_dir=Path(args.raw_dir))
+    if args.dry_run:
+        print(describe(steps))
+        return 0
+    conn = db.connect(args.db)
+    started = datetime.now(UTC)
+    print(f"mountain daily started {started.strftime('%Y-%m-%dT%H:%M:%SZ')}")
+    result = run_daily(conn, steps)
+    bad = [s.name for s in result.steps if s.status not in ("ok", "not built")]
+    print("all steps ok" if not bad else f"steps not ok: {', '.join(bad)}")
+    return result.exit_code
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="mountain", description="Mountain Software research pipeline")
     parser.add_argument("--db", default=str(db.DEFAULT_DB_PATH), help="SQLite database path")
@@ -258,6 +274,11 @@ def build_parser() -> argparse.ArgumentParser:
     status = sub.add_parser("status", help="data coverage and freshness per route")
     status.add_argument("--json", action="store_true", help="print one JSON object per route")
     status.set_defaults(func=cmd_status)
+
+    daily = sub.add_parser("daily", help="run every collector once, each guarded (for a scheduler; nothing is scheduled)")
+    daily.add_argument("--dry-run", action="store_true", help="print the steps without running them")
+    daily.add_argument("--raw-dir", default="data/raw")
+    daily.set_defaults(func=cmd_daily)
     return parser
 
 

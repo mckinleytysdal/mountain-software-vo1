@@ -19,11 +19,11 @@ One command that runs every collector in order and logs results, ready for Windo
 
 ## Acceptance criteria
 
-- [ ] `mountain daily` with all sources faked runs every step and exits 0; with one source failing it still runs the rest and exits non-zero.
-- [ ] `data/logs/` is git-ignored (hygiene test).
-- [ ] No schedule is created by any code.
-- [ ] `uv run pytest -q` passes; `tests/test_wording.py` passes.
-- [ ] Decisions recorded in `docs/decisions.md`; `docs/architecture.md` updated if a table, package or command was added.
+- [x] `mountain daily` with all sources faked runs every step and exits 0; with one source failing it still runs the rest and exits non-zero.
+- [x] `data/logs/` is git-ignored (hygiene test).
+- [x] No schedule is created by any code.
+- [x] `uv run pytest -q` passes; `tests/test_wording.py` passes.
+- [x] Decisions recorded in `docs/decisions.md`; `docs/architecture.md` updated if a table, package or command was added.
 
 ## Verify
 

@@ -14,7 +14,7 @@ Status values: `todo`, `doing`, `blocked` (say why), `done`.
 | P1-01 | `mountain status`: data coverage and freshness | M | - | done | [brief](phase-1/P1-01-data-health-status.md) |
 | P1-02 | Peak catalogue and summit-point peaks | M | P1-01 | done | [brief](phase-1/P1-02-peak-catalogue.md) |
 | P1-03 | Source registry, run log and quality flags | M | P1-01 | done | [brief](phase-1/P1-03-source-registry-quality.md) |
-| P1-04 | Daily run script (Windows and Mini PC) | S | P1-03 | todo | [brief](phase-1/P1-04-daily-run-script.md) |
+| P1-04 | Daily run script (Windows and Mini PC) | S | P1-03 | done | [brief](phase-1/P1-04-daily-run-script.md) |
 
 ## Phase 2: Aggregation
 

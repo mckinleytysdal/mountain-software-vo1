@@ -40,6 +40,7 @@ def test_no_third_party_gpx_is_tracked(tracked_files):
         "data/routes/own/x.gpx",
         "data/raw/x.json",
         "data/processed/mountain.sqlite",
+        "data/logs/daily.log",
     ],
 )
 def test_gitignore_covers_private_data(path):

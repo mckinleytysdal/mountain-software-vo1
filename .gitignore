@@ -12,6 +12,9 @@ data/routes/local/
 # Raw weather API responses
 data/raw/
 
+# Logs from scripts/daily.ps1 and scheduled runs
+data/logs/
+
 # Databases and processed outputs
 *.sqlite
 *.sqlite3

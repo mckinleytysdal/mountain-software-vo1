@@ -440,14 +440,18 @@ def collect_latest(
     region_ids: list[str] | None = None,
     model: str = om.MODEL,
     sleep: Callable[[float], None] = time.sleep,
+    log_run: bool = True,
 ) -> Report:
     """Daily job: store the newest published run for every cell.
 
     Runs appear 1-3 hours after their nominal time, so we try the newest run
     first and step back when the archive says it is not available yet.
     This is what the Mini PC will run on a schedule. No schedule is set up.
-    Every call writes one ``source_runs`` row (ok, partial or failed).
+    Every call writes one ``source_runs`` row (ok, partial or failed), unless
+    ``log_run`` is False because the caller logs the run itself (``mountain daily``).
     """
+    if not log_run:
+        return _collect_latest(conn, fetch, raw_dir, now, region_ids, model, sleep)
     with logged_run(conn, SOURCE_ID, "weather collect latest") as run:
         report = _collect_latest(conn, fetch, raw_dir, now, region_ids, model, sleep)
         run.from_report(report)

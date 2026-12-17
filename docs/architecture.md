@@ -20,7 +20,7 @@ a package, a table or a CLI command.
  MIN label review (P3) .... app Input page .............. label_candidates
 ```
 
-Raw API responses go to git-ignored `data/raw/<source>/`. The database is
+Raw API responses go to git-ignored `data/raw/<source>/`. Logs from `scripts/daily.ps1` go to git-ignored `data/logs/`. The database is
 `data/processed/mountain.sqlite` (git-ignored). Nothing in `data/raw` or `data/processed`
 is committed.
 
@@ -29,6 +29,7 @@ is committed.
 | Package / module | Job | Status |
 |---|---|---|
 | `cli.py` | `mountain` command (argparse sub-commands) | built |
+| `daily.py` | `mountain daily`: every collector once, in order, each guarded, one `source_runs` row per step; `scripts/daily.ps1` wraps it for Task Scheduler (not scheduled) | built (P1-04) |
 | `db.py` | connection, numbered `MIGRATIONS` (10 so far) | built |
 | `gpx.py`, `geo.py`, `sampling.py`, `routes.py` | GPX parse, thin, 250 m route points, manifest load | built (Module 1) |
 | `weather/` | Open-Meteo client, cell discovery, collector, backfill | built (Module 2) |

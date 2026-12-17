@@ -41,6 +41,7 @@ class CoverageRow:
     exposure_runs: int
     observations: int
     labelled_observations: int
+    flagged_rows: int = 0  # stored weather rows with a quality_flag, for this route's or grid's cells
     kind: str = "route"  # "route" or "summit_grid"
     flags: tuple[str, ...] = ()
     notes: tuple[str, ...] = field(default=())
@@ -79,6 +80,14 @@ def _newest_forecast(conn: sqlite3.Connection, cells_sql: str, owner: str, now_s
         (now_stamp, owner),
     ).fetchone()
     return row[0], row[1]
+
+
+def _flagged(conn: sqlite3.Connection, cells_sql: str, owner: str) -> int:
+    return _count(
+        conn,
+        f"SELECT COUNT(*) FROM forecast_snapshots WHERE quality_flag IS NOT NULL AND cell_id IN ({cells_sql})",
+        (owner,),
+    )
 
 
 def _flags(cells: int, terrain: int, issue: str | None, age: float | None) -> tuple[tuple[str, ...], tuple[str, ...]]:
@@ -154,7 +163,7 @@ def coverage(conn: sqlite3.Connection, now_utc: datetime) -> list[CoverageRow]:
                 route_name=r["name"], route_points=int(r["route_points"]), cells=int(r["cells"]),
                 newest_valid_utc=valid, newest_issue_utc=issue, data_age_hours=age, terrain_rows=terrain,
                 exposure_runs=runs, observations=n_obs, labelled_observations=n_lab,
-                flags=flags, notes=notes,
+                flagged_rows=_flagged(conn, ROUTE_CELLS, route_id), flags=flags, notes=notes,
             )
         )
     out.extend(_summit_grids(conn, now_utc, now_stamp, labelled, marks))
@@ -186,7 +195,8 @@ def _summit_grids(conn: sqlite3.Connection, now_utc: datetime, now_stamp: str, l
                 region_id=region_id, peak_id=peak_id, peak_name=name, route_id=None, route_name="summit grid",
                 route_points=int(n_points), cells=cells, newest_valid_utc=valid, newest_issue_utc=issue,
                 data_age_hours=age, terrain_rows=terrain, exposure_runs=0, observations=n_obs,
-                labelled_observations=n_lab, kind="summit_grid", flags=flags, notes=notes,
+                labelled_observations=n_lab, flagged_rows=_flagged(conn, PEAK_CELLS, peak_id), kind="summit_grid",
+                flags=flags, notes=notes,
             )
         )
     return out
@@ -194,14 +204,28 @@ def _summit_grids(conn: sqlite3.Connection, now_utc: datetime, now_stamp: str, l
 
 COLUMNS = (
     ("region", 18), ("peak", 18), ("route or grid", 30), ("pts", 5), ("cells", 5), ("newest issue (UTC)", 20),
-    ("age h", 6), ("newest valid (UTC)", 20), ("terrain", 7), ("runs", 4), ("obs", 4), ("lab", 4), ("flags", 14),
+    ("age h", 6), ("newest valid (UTC)", 20), ("terrain", 7), ("runs", 4), ("obs", 4), ("lab", 4), ("qflag", 5), ("flags", 14),
 )
 
 
-def render_table(rows: list[CoverageRow], now_utc: datetime) -> str:
-    """Fixed-width text table for the terminal."""
+def render_sources(sources: list[dict]) -> str:
+    """Last run per registered source (from ``health.sources.sources_summary``)."""
+    lines = ["sources (last run)"]
+    for s in sources:
+        if s["last_run_utc"] is None:
+            lines.append(f"  {s['source_id']:18s}  never run")
+        else:
+            lines.append(
+                f"  {s['source_id']:18s}  {s['last_run_utc']}  {s['last_status']:7s}  rows {s['last_rows']:<7d}  runs {s['runs']}"
+            )
+    return "\n".join(lines)
+
+
+def render_table(rows: list[CoverageRow], now_utc: datetime, sources: list[dict] | None = None) -> str:
+    """Fixed-width text table for the terminal, then the sources section when ``sources`` is given."""
+    tail = f"\n\n{render_sources(sources)}" if sources else ""
     if not rows:
-        return "no routes loaded"
+        return "no routes loaded" + tail
 
     def label(r: CoverageRow) -> str:
         return r.route_id if r.kind == "route" else f"{r.peak_id} (summit grid)"
@@ -218,11 +242,12 @@ def render_table(rows: list[CoverageRow], now_utc: datetime) -> str:
         values = (
             r.region_id, r.peak_id, label(r), r.route_points, r.cells, r.newest_issue_utc,
             None if r.data_age_hours is None else f"{r.data_age_hours:.1f}", r.newest_valid_utc,
-            r.terrain_rows, r.exposure_runs, r.observations, r.labelled_observations, ",".join(r.flags) or "ok",
+            r.terrain_rows, r.exposure_runs, r.observations, r.labelled_observations, r.flagged_rows,
+            ",".join(r.flags) or "ok",
         )
         lines.append("  ".join(cell(v, w) for v, (_, w) in zip(values, COLUMNS)).rstrip())
     notes = [(label(r), n) for r in rows for n in r.notes]
     if notes:
         lines.append("")
         lines.extend(f"{route_id}: {note}" for route_id, note in notes)
-    return "\n".join(lines)
+    return "\n".join(lines) + tail

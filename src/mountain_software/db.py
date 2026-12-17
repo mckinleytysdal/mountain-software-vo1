@@ -371,6 +371,58 @@ MIGRATIONS: list[str] = [
         FOREIGN KEY (peak_id, point_id) REFERENCES peak_points(peak_id, point_id) ON DELETE CASCADE
     );
     """,
+    # 10: P1-03, source registry, run log and quality flags
+    """
+    -- Every data source, with its licence and terms. Reference data: change it
+    -- with a new migration, never by editing this one.
+    CREATE TABLE data_sources (
+        source_id    TEXT PRIMARY KEY,
+        name         TEXT NOT NULL,
+        url          TEXT NOT NULL,
+        licence      TEXT NOT NULL CHECK (length(trim(licence)) > 0),
+        terms_note   TEXT NOT NULL CHECK (length(trim(terms_note)) > 0)
+    );
+    INSERT INTO data_sources (source_id, name, url, licence, terms_note) VALUES
+    ('open_meteo_hrdps', 'Open-Meteo, GEM HRDPS Continental (single runs and historical forecast)',
+     'https://open-meteo.com/',
+     'CC BY 4.0 (Open-Meteo); model data from Environment and Climate Change Canada, Open Government Licence - Canada',
+     'Attribute "Weather data by Open-Meteo.com". The free API tier is for non-commercial use only. Raw responses stay in git-ignored data/raw/.'),
+    ('nrcan_mrdem30', 'NRCan MRDEM-30 digital terrain model',
+     'https://canelevation-dem.s3.ca-central-1.amazonaws.com/mrdem-30/mrdem-30-dtm.tif',
+     'Open Government Licence - Canada 2.0; contains modified Copernicus GLO-30 data',
+     'Attribution must credit NRCan and Copernicus GLO-30. DEM windows are cached in git-ignored data/raw/dem/.'),
+    ('avcan_stations', 'Avalanche Canada weather stations (measurements API)',
+     'https://weather.prod.avalanche.ca/',
+     'Avalanche Canada terms of use: no reproduction without prior written consent',
+     'Hourly station values are never committed or republished; only summary statistics are published (docs/stations.md).'),
+    ('avcan_forecasts', 'Avalanche Canada avalanche forecasts and forecast areas',
+     'https://api.avalanche.ca/',
+     'Avalanche Canada terms of use: no reproduction without prior written consent',
+     'Raw forecasts are never committed. Shown only as Avalanche Canada''s, with issue time and a link; never merged into our output. Ask before any public site shows forecast text or ratings.'),
+    ('avcan_min', 'Avalanche Canada Mountain Information Network (MIN) reports',
+     'https://www.avalanche.ca/mountain-information-network',
+     'Avalanche Canada terms of use; reports are written by the public',
+     'Store link, date, author and extracted facts only; at most a short evidence quote; no copies of text or photos. Test fixtures are trimmed and scrubbed of names and photos.'),
+    ('own_observations', 'McKinley''s own field observations',
+     'https://github.com/mckinleytysdal/mountain-software-vo1',
+     'McKinley''s own data, released with this repository',
+     'Own observation files stay local unless McKinley decides to commit them (P3-01).');
+
+    -- One row per collector run, including runs that failed.
+    CREATE TABLE source_runs (
+        run_id          INTEGER PRIMARY KEY,
+        source_id       TEXT NOT NULL REFERENCES data_sources(source_id),
+        started_utc     TEXT NOT NULL,
+        finished_utc    TEXT NOT NULL,
+        rows_written    INTEGER NOT NULL DEFAULT 0,
+        status          TEXT NOT NULL CHECK (status IN ('ok', 'partial', 'failed')),
+        message         TEXT
+    );
+    CREATE INDEX source_runs_latest ON source_runs (source_id, finished_utc);
+
+    -- Values outside physical ranges are kept and flagged, never dropped.
+    ALTER TABLE forecast_snapshots ADD COLUMN quality_flag TEXT;
+    """,
 ]
 
 

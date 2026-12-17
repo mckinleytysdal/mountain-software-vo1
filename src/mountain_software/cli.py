@@ -33,6 +33,8 @@ def cmd_routes_load(args: argparse.Namespace) -> int:
 def _print_report(label: str, report) -> None:
     print(f"== {label}")
     print(f"   requests {report.requests}, rows written {report.rows_written}, new cells {report.cells_found}")
+    if report.rows_flagged:
+        print(f"   rows flagged out of range (kept, see quality_flag): {report.rows_flagged}")
     if report.runs_fetched:
         print(f"   runs fetched: {len(report.runs_fetched)} ({report.runs_fetched[0]} .. {report.runs_fetched[-1]})")
     if report.runs_skipped_existing:
@@ -175,6 +177,7 @@ def cmd_status(args: argparse.Namespace) -> int:
     import json
 
     from .health.coverage import coverage, render_table
+    from .health.sources import sources_summary
 
     conn = db.connect(args.db)
     now = datetime.now(UTC)
@@ -182,7 +185,7 @@ def cmd_status(args: argparse.Namespace) -> int:
     if args.json:
         print(json.dumps([r.as_dict() for r in rows], indent=2))
     else:
-        print(render_table(rows, now))
+        print(render_table(rows, now, sources_summary(conn)))
     return 0
 
 

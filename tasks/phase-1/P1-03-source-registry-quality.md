@@ -20,12 +20,12 @@ Every data source is listed with licence and terms, every collector run is logge
 
 ## Acceptance criteria
 
-- [ ] Every seeded source has licence and terms text.
-- [ ] A collector run writes exactly one `source_runs` row, including on failure (test with a fake fetch that raises).
-- [ ] Out-of-range fixture values are stored with a flag and counted in status.
-- [ ] Existing weather tests pass unchanged.
-- [ ] `uv run pytest -q` passes; `tests/test_wording.py` passes.
-- [ ] Decisions recorded in `docs/decisions.md`; `docs/architecture.md` updated if a table, package or command was added.
+- [x] Every seeded source has licence and terms text.
+- [x] A collector run writes exactly one `source_runs` row, including on failure (test with a fake fetch that raises).
+- [x] Out-of-range fixture values are stored with a flag and counted in status.
+- [x] Existing weather tests pass unchanged.
+- [x] `uv run pytest -q` passes; `tests/test_wording.py` passes.
+- [x] Decisions recorded in `docs/decisions.md`; `docs/architecture.md` updated if a table, package or command was added.
 
 ## Verify
 

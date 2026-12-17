@@ -253,7 +253,9 @@ def test_table_lists_every_route_and_flag(conn):
 
 def test_cli_status_on_empty_database(tmp_path, capsys):
     assert cli.main(["--db", str(tmp_path / "empty.sqlite"), "status"]) == 0
-    assert capsys.readouterr().out.strip() == "no routes loaded"
+    out = capsys.readouterr().out
+    assert out.splitlines()[0] == "no routes loaded"
+    assert "open_meteo_hrdps    never run" in out  # sources section (P1-03)
 
 
 def test_cli_status_json_has_one_object_per_route(tmp_path, capsys):

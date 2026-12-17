@@ -407,3 +407,22 @@ track (51.38506, -116.31259); Athabasca = NRCan geographical name point (52.1805
 -117.201667); Sir Douglas = Wikipedia (50.7225, -115.338889). The last two are name points,
 good to about 100 m, and were not checked against the DEM. A route that names a `peak_id`
 not in `[[peaks]]` is now a manifest error.
+
+**D56. Source registry, run log and range flags (P1-03).** Migration 10 adds `data_sources`
+(seeded with Open-Meteo HRDPS, NRCan MRDEM-30, Avalanche Canada stations, forecasts and MIN,
+and own observations; licence and terms text are required by a CHECK) and `source_runs`.
+The seed lives in the migration, so licence text changes need a new migration, which keeps
+the history of what terms applied when. `weather collect` and `weather backfill` each write
+exactly one `source_runs` row per call through `health.sources.logged_run`: `ok` when the
+report has no errors, `partial` when it has errors but wrote rows (for example a rate limit
+halfway through a backfill), `failed` when it has errors and wrote nothing, or when an
+exception escapes (the row is written, then the exception is raised again). A run that
+finds the newest model run already stored is `ok` with 0 rows. Stations get their run rows
+in P2-03, when they become a regular source. `forecast_snapshots.quality_flag` (method
+`range-check-v1`) names every column outside these inclusive limits: wind speed, gusts and
+700 hPa wind 0 to 250 km/h, 2 m and 700 hPa temperature -60 to +40 C, snowfall >= 0,
+wind directions 0 to 360. Flagged rows are stored and counted, never dropped; a later
+upsert with good values clears the flag. Precipitation and geopotential height are not
+checked (the brief did not ask for them). `mountain status` shows a flagged-row count per
+route or summit grid and a "sources (last run)" section; `--json` stays a list of route and
+grid objects (each with `flagged_rows`) so its P1-01 shape does not change.

@@ -26,6 +26,8 @@ from pathlib import Path
 from typing import Any
 
 from ..geo import haversine_m
+from ..health.quality import range_flag
+from ..health.sources import logged_run
 from . import openmeteo as om
 
 CELL_METHOD_VERSION = "cell-nearest-v1"
@@ -39,12 +41,14 @@ ISSUE_NOTE_STITCHED = (
     "which run each hour came from; not a true forecast"
 )
 ISSUE_NOTE_DISCOVERY = "not applicable: cell discovery request, values not stored"
+SOURCE_ID = "open_meteo_hrdps"
 
 
 @dataclass
 class Report:
     cells_found: int = 0
     rows_written: int = 0
+    rows_flagged: int = 0
     requests: int = 0
     runs_fetched: list[str] = field(default_factory=list)
     runs_skipped_existing: list[str] = field(default_factory=list)
@@ -274,8 +278,14 @@ def store_series(
     product: str,
     issue_time: datetime | None,
     fetch_id: int,
+    report: Report | None = None,
 ) -> int:
-    """Upsert one cell's hourly values. Returns the number of hours written."""
+    """Upsert one cell's hourly values. Returns the number of hours written.
+
+    Each row gets a ``quality_flag`` when a value is out of physical range
+    (``health.quality``); flagged rows are stored like any other and counted
+    in ``report.rows_flagged``.
+    """
     cols = [col for _, col in om.VARIABLES.values()]
     var_names = list(om.VARIABLES)
     rows = []
@@ -283,6 +293,10 @@ def store_series(
         lead = (t - issue_time).total_seconds() / 3600 if issue_time else None
         if lead is not None and lead < 0:
             raise om.BadTimestamps(f"valid time {om.utc_iso(t)} is before issue time {om.utc_iso(issue_time)}")
+        values = [series.values.get(v, [None] * len(series.times_utc))[i] for v in var_names]
+        flag = range_flag(dict(zip(cols, values)))
+        if flag and report is not None:
+            report.rows_flagged += 1
         rows.append(
             (
                 cell_id,
@@ -292,16 +306,17 @@ def store_series(
                 1 if issue_time else 0,
                 om.utc_iso(t),
                 lead,
-                *[series.values.get(v, [None] * len(series.times_utc))[i] for v in var_names],
+                *values,
                 fetch_id,
                 SNAPSHOT_METHOD_VERSION,
+                flag,
             )
         )
-    updates = ", ".join(f"{c} = excluded.{c}" for c in [*cols, "lead_hours", "fetch_id", "method_version"])
+    updates = ", ".join(f"{c} = excluded.{c}" for c in [*cols, "lead_hours", "fetch_id", "method_version", "quality_flag"])
     conn.executemany(
         f"""INSERT INTO forecast_snapshots (cell_id, model, product, issue_time_utc, issue_time_known,
-                valid_time_utc, lead_hours, {', '.join(cols)}, fetch_id, method_version)
-            VALUES ({', '.join('?' * (9 + len(cols)))})
+                valid_time_utc, lead_hours, {', '.join(cols)}, fetch_id, method_version, quality_flag)
+            VALUES ({', '.join('?' * (10 + len(cols)))})
             ON CONFLICT (cell_id, model, product, issue_key, valid_time_utc) DO UPDATE SET {updates}""",
         rows,
     )
@@ -374,7 +389,7 @@ def fetch_single_run(
         with conn:
             fid = _record_fetch(conn, om.SINGLE_RUNS_URL, "single_run", params, raw_path, digest, run, ISSUE_NOTE_SINGLE, series)
             for c, s in zip(batch, series):
-                report.rows_written += store_series(conn, c.cell_id, model, s, "single_run", run, fid)
+                report.rows_written += store_series(conn, c.cell_id, model, s, "single_run", run, fid, report)
     report.runs_fetched.append(om.utc_iso(run))
     return report
 
@@ -404,7 +419,7 @@ def fetch_stitched(
                 conn, om.HISTORICAL_FORECAST_URL, "historical_stitched", params, raw_path, digest, None, ISSUE_NOTE_STITCHED, series
             )
             for c, s in zip(batch, series):
-                report.rows_written += store_series(conn, c.cell_id, model, s, "historical_stitched", None, fid)
+                report.rows_written += store_series(conn, c.cell_id, model, s, "historical_stitched", None, fid, report)
     return report
 
 
@@ -431,7 +446,23 @@ def collect_latest(
     Runs appear 1-3 hours after their nominal time, so we try the newest run
     first and step back when the archive says it is not available yet.
     This is what the Mini PC will run on a schedule. No schedule is set up.
+    Every call writes one ``source_runs`` row (ok, partial or failed).
     """
+    with logged_run(conn, SOURCE_ID, "weather collect latest") as run:
+        report = _collect_latest(conn, fetch, raw_dir, now, region_ids, model, sleep)
+        run.from_report(report)
+    return report
+
+
+def _collect_latest(
+    conn: sqlite3.Connection,
+    fetch: om.Fetcher,
+    raw_dir: Path,
+    now: datetime | None,
+    region_ids: list[str] | None,
+    model: str,
+    sleep: Callable[[float], None],
+) -> Report:
     now = now or datetime.now(UTC)
     report = Report()
     cells = cells_for(conn, region_ids, model)
@@ -475,7 +506,32 @@ def backfill(
       the report says so.
     * ``runs_from`` lets single runs start earlier than ``start``, e.g. the day
       before a trip, which is the forecast a party would have carried.
+
+    Every call writes one ``source_runs`` row (ok, partial or failed).
     """
+    label = f"weather backfill {start.isoformat()}..{end.isoformat()}" + (f" {','.join(region_ids)}" if region_ids else "")
+    with logged_run(conn, SOURCE_ID, label) as run:
+        report = _backfill(
+            conn, fetch, start, end, region_ids, raw_dir, run_hours, include_stitched, include_runs, runs_from, model, sleep
+        )
+        run.from_report(report)
+    return report
+
+
+def _backfill(
+    conn: sqlite3.Connection,
+    fetch: om.Fetcher,
+    start: date,
+    end: date,
+    region_ids: list[str] | None,
+    raw_dir: Path,
+    run_hours: tuple[int, ...],
+    include_stitched: bool,
+    include_runs: bool,
+    runs_from: date | None,
+    model: str,
+    sleep: Callable[[float], None],
+) -> Report:
     report = Report()
     cells = cells_for(conn, region_ids, model)
     if not cells:

@@ -37,7 +37,7 @@ is committed.
 | `validation/` | ridge-top station check | built |
 | `viewer/` | data queries for the app and the static viewer page | built |
 | `catalogue/` | peak and region catalogue, summit-point peaks | planned (P1-02) |
-| `health/` | data coverage, freshness and quality flags | planned (P1-01, P1-03) |
+| `health/` | data coverage, freshness and quality flags (`coverage.py`: `mountain status`) | built (P1-01); quality flags planned (P1-03) |
 | `avcan/` | Avalanche Canada forecasts, areas and MIN ingestion | planned (P2-01, P2-02) |
 | `labels/` | MIN label-candidate rules, review, promotion to observations | planned (P3-02) |
 | `conditions/` | conditions summary and plain-language brief | planned (P4-01, P4-02) |
@@ -70,7 +70,7 @@ Planned (one migration per task, numbers assigned when built):
 - Rerun without duplicates: unique indexes plus `INSERT ... ON CONFLICT DO UPDATE`.
 - Network: each source module takes a `fetch_json` function argument so tests pass a fake.
   See `tests/fake_openmeteo.py` and `validation/stations.py` for the pattern.
-- CLI: one sub-command group per source or stage (`mountain <group> <action>`).
+- CLI: one sub-command group per source or stage (`mountain <group> <action>`). `mountain status` (`--json`) prints coverage and freshness per route.
 - App: pages read through `viewer/data.py`-style query functions, never raw SQL in the page.
 
 ## Tests

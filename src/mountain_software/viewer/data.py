@@ -15,6 +15,9 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[3]
 
+# Wind-effect values that count as a label for scoring (everything except "unknown").
+LABELLED_WIND_EFFECTS = ("loaded", "scoured", "mixed", "none_seen")
+
 
 def _q(conn: sqlite3.Connection, sql: str, args: tuple = ()) -> list[dict]:
     cur = conn.execute(sql, args)
@@ -72,8 +75,9 @@ def observations_summary(conn: sqlite3.Connection) -> dict:
     if not _has_table(conn, "observations"):
         return {"total": 0, "labelled": 0, "need_review": 0, "by_trip": {}}
     total = conn.execute("SELECT COUNT(*) FROM observations").fetchone()[0]
+    marks = ",".join("?" * len(LABELLED_WIND_EFFECTS))
     labelled = conn.execute(
-        "SELECT COUNT(*) FROM observations WHERE wind_effect IN ('loaded', 'scoured', 'mixed', 'none_seen')"
+        f"SELECT COUNT(*) FROM observations WHERE wind_effect IN ({marks})", LABELLED_WIND_EFFECTS
     ).fetchone()[0]
     review = conn.execute("SELECT COUNT(*) FROM observations WHERE needs_review = 1").fetchone()[0]
     return {"total": total, "labelled": labelled, "need_review": review}

@@ -374,3 +374,15 @@ Every `read_text`, `write_text` and text `open` now passes `encoding="utf-8"`. T
 app keeps one cached SQLite connection while page reruns may use another thread, which
 raised `ProgrammingError`; `db.connect` gained `check_same_thread` and only the app sets it
 to `False`. No behaviour changes on Linux CI.
+
+**D54. How `mountain status` judges coverage (P1-01).** Freshness is the age of the newest
+*issue* time of a single-run forecast for the route's cells, measured from the time the
+command runs; runs issued after that time are ignored. A route is `stale` when that age is
+over 36 h, and also when no single run is stored at all (stitched archive values have no
+issue time, so they never count as fresh). Exactly 36 h is not stale. A route is `missing`
+when it has no weather cells or no terrain features; both flags can show together. An
+"exposure run" is one distinct (method, method version, as-of time), not one row per route
+point. An observation belongs to a route when its `route_id` matches, or, when it has no
+`route_id`, when its nearest route point is on that route. The labelled wind-effect values
+(`loaded`, `scoured`, `mixed`, `none_seen`) are now one shared constant in `viewer/data.py`.
+`coverage(conn, now_utc)` takes the time as an argument so tests never depend on the clock.

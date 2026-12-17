@@ -161,6 +161,21 @@ def cmd_exposure_scan(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_status(args: argparse.Namespace) -> int:
+    import json
+
+    from .health.coverage import coverage, render_table
+
+    conn = db.connect(args.db)
+    now = datetime.now(UTC)
+    rows = coverage(conn, now)
+    if args.json:
+        print(json.dumps([r.as_dict() for r in rows], indent=2))
+    else:
+        print(render_table(rows, now))
+    return 0
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="mountain", description="Mountain Software research pipeline")
     parser.add_argument("--db", default=str(db.DEFAULT_DB_PATH), help="SQLite database path")
@@ -225,6 +240,10 @@ def build_parser() -> argparse.ArgumentParser:
     ol = obs.add_parser("load", help="check and load observation TOML files")
     ol.add_argument("files", nargs="+")
     ol.set_defaults(func=cmd_obs_load)
+
+    status = sub.add_parser("status", help="data coverage and freshness per route")
+    status.add_argument("--json", action="store_true", help="print one JSON object per route")
+    status.set_defaults(func=cmd_status)
     return parser
 
 

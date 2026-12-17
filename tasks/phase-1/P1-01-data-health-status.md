@@ -21,12 +21,12 @@ One command that shows, per region, peak and route, what data exists, how fresh 
 
 ## Acceptance criteria
 
-- [ ] `uv run mountain status` runs on an empty database and prints `no routes loaded` instead of failing.
-- [ ] With fixture rows, data age, stale and missing flags are correct (tests for each).
-- [ ] `--json` output parses with `json.loads` and has one object per route.
-- [ ] No new dependency.
-- [ ] `uv run pytest -q` passes; `tests/test_wording.py` passes.
-- [ ] Decisions recorded in `docs/decisions.md`; `docs/architecture.md` updated if a table, package or command was added.
+- [x] `uv run mountain status` runs on an empty database and prints `no routes loaded` instead of failing.
+- [x] With fixture rows, data age, stale and missing flags are correct (tests for each).
+- [x] `--json` output parses with `json.loads` and has one object per route.
+- [x] No new dependency.
+- [x] `uv run pytest -q` passes; `tests/test_wording.py` passes.
+- [x] Decisions recorded in `docs/decisions.md`; `docs/architecture.md` updated if a table, package or command was added.
 
 ## Verify
 

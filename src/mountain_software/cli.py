@@ -128,6 +128,14 @@ def cmd_exposure_run(args: argparse.Namespace) -> int:
     conn = db.connect(args.db)
     as_of = datetime.strptime(args.as_of, "%Y-%m-%dT%H:%M").replace(tzinfo=UTC)
     params = ex.ExposureParams(wind_level=args.wind_level, window_hours=args.window_hours)
+    if args.peak:
+        result = ex.peak_exposure(conn, args.peak, as_of, params, allow_stitched=not args.forecasts_only)
+        n = ex.store_exposure(conn, result)
+        ranks = ex.relative_rank([p.m1_net for p in result.points])
+        age = "unknown" if result.data_age_hours is None else f"{result.data_age_hours:.1f} h"
+        print(f"{args.peak} summit grid, window ending {as_of:%Y-%m-%d %H:%M} UTC: {n} rows stored, "
+              f"{sum(r is not None for r in ranks)} of {len(ranks)} points ranked by M1, data age {age}")
+        return 0
     result = ex.route_exposure(conn, args.route, as_of, params, allow_stitched=not args.forecasts_only)
     ex.store_exposure(conn, result)
     stamp = as_of.strftime("%Y-%m-%dT%H:%M:%SZ")
@@ -142,6 +150,31 @@ def cmd_exposure_run(args: argparse.Namespace) -> int:
     print(md)
     print(f"written to {out}/{name}.md")
     return 0
+
+
+def _print_scored(rows: list[dict], as_of: datetime) -> None:
+    print(f"exposure scored for the 72 h window ending {as_of:%Y-%m-%d %H:%M} UTC")
+    for r in rows:
+        what = f"{r['id']} ({'summit grid' if r['kind'] == 'peak' else 'route'})"
+        if r["error"]:
+            print(f"  {what:34s} not scored: {r['error']}")
+        else:
+            age = "unknown" if r["data_age_hours"] is None else f"{r['data_age_hours']:.1f} h"
+            print(f"  {what:34s} {r['m1_ranked']:3d} of {r['points']:3d} points ranked by M1, data age {age}")
+
+
+def cmd_exposure_all(args: argparse.Namespace) -> int:
+    from .exposure import index as ex
+
+    conn = db.connect(args.db)
+    if args.as_of:
+        as_of, why = datetime.strptime(args.as_of, "%Y-%m-%dT%H:%M").replace(tzinfo=UTC), "given"
+    else:
+        as_of, why = ex.default_as_of(conn)
+    print(f"as of {why}")
+    rows = ex.score_all(conn, as_of)
+    _print_scored(rows, as_of)
+    return 1 if any(r["error"] for r in rows) else 0
 
 
 def cmd_obs_load(args: argparse.Namespace) -> int:
@@ -350,6 +383,13 @@ def cmd_daily(args: argparse.Namespace) -> int:
     started = datetime.now(UTC)
     print(f"mountain daily started {started.strftime('%Y-%m-%dT%H:%M:%SZ')}")
     result = run_daily(conn, steps)
+    # Score every route and summit grid for now, so the app shows current results (P5-04, D73).
+    # Scoring is not a data source, so it writes no source_runs row and does not change the exit code.
+    from .exposure import index as ex
+
+    as_of, why = ex.default_as_of(conn)
+    print(f"exposure as of {why}")
+    _print_scored(ex.score_all(conn, as_of), as_of)
     bad = [s.name for s in result.steps if s.status not in ("ok", "not built")]
     print("all steps ok" if not bad else f"steps not ok: {', '.join(bad)}")
     return result.exit_code
@@ -399,14 +439,19 @@ def build_parser() -> argparse.ArgumentParser:
     exposure = sub.add_parser("exposure", help="relative exposure to potential wind loading").add_subparsers(
         dest="action", required=True
     )
-    er = exposure.add_parser("run", help="B0 and M1 for one route, window ending at --as-of")
-    er.add_argument("--route", required=True)
+    er = exposure.add_parser("run", help="B0 and M1 for one route or one summit grid, window ending at --as-of")
+    target = er.add_mutually_exclusive_group(required=True)
+    target.add_argument("--route")
+    target.add_argument("--peak", help="peak_id: score its summit grid instead of a route")
     er.add_argument("--as-of", required=True, help="UTC time YYYY-MM-DDTHH:MM (end of the window)")
     er.add_argument("--window-hours", type=int, default=72)
     er.add_argument("--wind-level", choices=["blend", "700hPa", "hybrid", "10m"], default="blend")
     er.add_argument("--forecasts-only", action="store_true", help="never fall back to stitched archive values")
     er.add_argument("--out-dir", default="data/processed/reports")
     er.set_defaults(func=cmd_exposure_run)
+    ea = exposure.add_parser("all", help="B0 and M1 for every route and summit grid, stored for the app")
+    ea.add_argument("--as-of", help="UTC YYYY-MM-DDTHH:MM (default: now, or the newest hour with weather when data is stale)")
+    ea.set_defaults(func=cmd_exposure_all)
     es = exposure.add_parser("scan", help="run B0/M1 once a day over a date range and write a CSV")
     es.add_argument("--route", required=True)
     es.add_argument("--start", required=True)

@@ -77,7 +77,10 @@ def weather_summary(conn: sqlite3.Connection) -> list[dict]:
     return _q(
         conn,
         """WITH rc AS (SELECT DISTINCT r.region_id, rpc.cell_id FROM routes r
-                       JOIN route_point_cells rpc ON rpc.route_id = r.route_id)
+                       JOIN route_point_cells rpc ON rpc.route_id = r.route_id
+                       UNION
+                       SELECT DISTINCT p.region_id, ppc.cell_id FROM peaks p
+                       JOIN peak_point_cells ppc ON ppc.peak_id = p.peak_id)
            SELECT rc.region_id,
                   COUNT(DISTINCT rc.cell_id) AS cells,
                   COUNT(DISTINCT CASE WHEN f.product = 'single_run' THEN f.issue_time_utc END) AS runs,
@@ -203,6 +206,11 @@ def status_checks(main: sqlite3.Connection, weather_conn: sqlite3.Connection | N
         """SELECT route_id, MAX(as_of_utc) AS newest FROM exposure_scores GROUP BY route_id
            HAVING COUNT(DISTINCT method) = 2 ORDER BY route_id""",
     )
+    if _has_table(main, "peak_exposure_scores"):  # P5-04: summit grids are scored too
+        scored += [{"route_id": f"{r['peak_id']} summit grid", "newest": r["newest"]} for r in _q(
+            main,
+            """SELECT peak_id, MAX(as_of_utc) AS newest FROM peak_exposure_scores GROUP BY peak_id
+               HAVING COUNT(DISTINCT method) = 2 ORDER BY peak_id""")]
     return [
         {"item": "Route points for all 4 tracks", "state": "done" if len(routes) == 4 else "partial",
          "detail": f"{len(routes)} of 4 routes loaded"

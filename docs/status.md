@@ -20,7 +20,7 @@ v1 work is tracked in [`tasks/backlog.md`](../tasks/backlog.md); v1 done checks 
 |---|---|---|
 | Every task in Phases 1 to 5 done or moved to an upgrade | Passed: 16 of 16 done | `tasks/backlog.md` |
 | `uv sync --locked --group app` and `uv run pytest -q` pass on a clean checkout and in CI | Clean checkout: passed. CI: not yet checked | fresh `git clone` of the P5-03 branch into a temporary folder on Windows, then both commands. CI runs on pull requests and `main`; the v1 branches are not pushed yet |
-| The app shows every v1 peak with a conditions summary, a brief, exposure results and the official forecast link | Partly | Peak page for all three peaks (AppTest and browser): summary, brief and forecast link shown. Exposure results only for North Victoria: summit-grid points are not scored, and the three third-party tracks are not on this PC |
+| The app shows every v1 peak with a conditions summary, a brief, exposure results and the official forecast link | Passed (2026-12-18, P5-04) | Live data refreshed and `mountain daily` run; Peak page for all three peaks checked in the browser: summary, brief with an exposure sentence, ranked summit-grid points on the map, official forecast link. Athabasca and Sir Douglas results come from their summit grids (their route tracks are not on this PC) |
 | The scoring harness runs and reports a result or "not enough labels", with the label count | Passed: "not enough labels (0)" | `uv run mountain evaluate`, note in `docs/research-log/2026-12-18-b0-vs-m1.md` |
 | Each phase has a learning-log entry (teach-after) | Not yet | `docs/learning-log/` has only its README; entries are written when McKinley asks for each session |
 

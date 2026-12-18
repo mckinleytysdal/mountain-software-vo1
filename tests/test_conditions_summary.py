@@ -104,8 +104,24 @@ def test_summit_temperature_line():
 
     w = HourlyWeather(AS_OF, 0, 0, 0, "single_run", AS_OF, z_700_m=3000.0, temp_2m_c=0.0, temp_700_c=-12.0)
     assert cs.summit_temperature(w, 1800.0, 3000.0) == pytest.approx(-12.0)
-    assert cs.summit_temperature(w, 1800.0, 3600.0) == pytest.approx(-18.0)  # extended past 700 hPa
+    # Above 700 hPa: the 700 hPa value with the standard lapse, not the straight line (-18) extended.
+    assert cs.summit_temperature(w, 1800.0, 3600.0) == pytest.approx(-12.0 - 0.0065 * 600)
     assert cs.summit_temperature(w, None, 3600.0) is None
+
+
+def test_summit_temperature_does_not_turn_an_inversion_into_summit_warmth():
+    from mountain_software.exposure.index import HourlyWeather
+
+    # Real case (Athabasca, 2026-12-16 19Z): cold valley air under warmer air at 700 hPa.
+    w = HourlyWeather(AS_OF, 0, 0, 0, "single_run", AS_OF, z_700_m=2967.0, temp_2m_c=-13.9, temp_700_c=-7.0)
+    t = cs.summit_temperature(w, 2607.0, 3491.0)
+    assert t == pytest.approx(-7.0 - 0.0065 * 524) and t < -7.0  # the old straight line gave +3.0
+    assert cs.summit_temperature(w, 2607.0, 2787.0) == pytest.approx(-10.45)  # below 700 hPa: unchanged
+
+
+def test_gap_note_with_minutes_in_as_of():
+    hours = [AS_OF - timedelta(hours=h) for h in range(24)]
+    assert cs.gap_note("x", hours, AS_OF + timedelta(minutes=33, seconds=34), 24, 3.0) is None
 
 
 # ------------------------------------------------------------ no look-ahead
@@ -130,7 +146,7 @@ def test_values_and_data_age(conn):
     assert s.cell_source == "summit point" and s.data_age_hours == 6.0
     assert s.wind_prevailing_from_deg == 350.0  # the newest run covers the whole 72 h window
     assert s.hours_above_transport == s.wind_hours == 72  # a run published before as-of already covers up to as-of
-    assert s.temp_min_c == pytest.approx(-2.0 + (3400 - 1800) / (3000 - 1800) * (-8.0), abs=0.05)
+    assert s.temp_min_c == pytest.approx(-10.0 - 0.0065 * (3400 - 3000), abs=0.05)  # summit above 700 hPa (D74)
     assert s.snowfall_cm == {"24h": 12.0, "72h": 36.0, "7d": 84.0}
     assert not any("hours known" in c or "not yet published" in c for c in s.caveats)
 
@@ -222,8 +238,25 @@ def test_cli_prints_summary(conn, tmp_path, capsys):
     assert cli.main(["--db", str(tmp_path / "m.sqlite"), "conditions", "summary", "--peak", "grid_peak",
                      "--as-of", "2026-11-09T18:00Z"]) == 0
     out = capsys.readouterr().out
-    assert "conditions summary: grid_peak as of 2026-11-09T18:00:00Z (conditions-summary-v1)" in out
+    assert "conditions summary: grid_peak as of 2026-11-09T18:00:00Z (conditions-summary-v2)" in out
     assert "avalanche.ca/forecasts" in out
     assert cli.main(["--db", str(tmp_path / "m.sqlite"), "conditions", "summary", "--peak", "grid_peak",
                      "--as-of", "2026-11-09T18:00Z", "--json"]) == 0
-    assert '"method_version": "conditions-summary-v1"' in capsys.readouterr().out
+    assert '"method_version": "conditions-summary-v2"' in capsys.readouterr().out
+
+
+def test_lead_zero_snowfall_gap_is_filled_from_the_previous_published_run(conn):
+    from mountain_software.exposure.index import best_available_weather
+
+    # Two 6-hourly runs; HRDPS gives no snowfall at lead 0.
+    old, new = AS_OF - timedelta(hours=12), AS_OF - timedelta(hours=6)
+    add_run(conn, 1, old, hours=range(0, 13), snow=0.5)
+    add_run(conn, 1, new, hours=range(0, 7), snow=0.2)
+    conn.execute("UPDATE forecast_snapshots SET snowfall_cm = NULL WHERE valid_time_utc = issue_time_utc")
+    wx = {w.valid_time: w for w in best_available_weather(conn, 1, old, AS_OF, AS_OF)}
+    assert wx[new].issue_time == new and wx[new].snowfall_cm == 0.5  # borrowed from the older run, same hour
+    assert wx[new + timedelta(hours=1)].snowfall_cm == 0.2  # the newest run still wins where it has a value
+    # A run not yet published by as_of lends nothing: no look-ahead.
+    early = new + timedelta(hours=2)  # the new run is not published until new + 3 h
+    wx_early = {w.valid_time: w for w in best_available_weather(conn, 1, old, early, early)}
+    assert wx_early[new].issue_time == old and wx_early[new].snowfall_cm == 0.5

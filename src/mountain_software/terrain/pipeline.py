@@ -130,6 +130,16 @@ _FEATURE_COLUMNS = """dem_elev_m, slope_deg, aspect_true_deg, convergence_deg, c
     tpi_large_m, tpi_small_std, tpi_large_std, slope_position, landform_class"""
 
 
+def _sx_values(grid: demmod.DemGrid, row: float, col: float, cv: float, p: TerrainParams) -> list[tuple[float, float, float | None]]:
+    """(dmax, wind from true deg, Sx) for every search distance and wind direction at one point."""
+    out = []
+    for dmax in p.sx_dmax_m:
+        for wind_true in p.wind_directions_deg:
+            wind_grid = (wind_true + cv) % 360.0
+            out.append((dmax, wind_true, _num(tf.sx(grid.z, row, col, grid.res_m, wind_grid, dmax, p.sx_window_deg, p.sx_increment_deg))))
+    return out
+
+
 def route_terrain(
     conn: sqlite3.Connection,
     route_id: str,
@@ -177,12 +187,7 @@ def route_terrain(
                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'unknown', ?, ?)""",
                 (route_id, r["seq"], dem_id, *values, params_json, METHOD_VERSION),
             )
-            rows = []
-            for dmax in p.sx_dmax_m:
-                for wind_true in p.wind_directions_deg:
-                    wind_grid = (wind_true + cv) % 360.0
-                    val = tf.sx(grid.z, row, col, grid.res_m, wind_grid, dmax, p.sx_window_deg, p.sx_increment_deg)
-                    rows.append((route_id, r["seq"], dem_id, dmax, wind_true, _num(val), METHOD_VERSION))
+            rows = [(route_id, r["seq"], dem_id, dmax, wd, val, METHOD_VERSION) for dmax, wd, val in _sx_values(grid, row, col, cv, p)]
             conn.executemany(
                 """INSERT INTO route_point_sx (route_id, seq, dem_id, dmax_m, wind_from_true_deg, sx_deg, method_version)
                    VALUES (?, ?, ?, ?, ?, ?, ?)""",
@@ -205,11 +210,11 @@ def peak_terrain(
     dem_dir: Path = demmod.DEFAULT_DEM_DIR,
     params: TerrainParams | None = None,
 ) -> dict:
-    """Compute and store terrain features for every point of one peak's summit grid.
+    """Compute and store terrain features and Sx for every point of one peak's summit grid.
 
     Same grids and values as :func:`route_terrain`, written to
-    ``peak_terrain_features``. Sx is not computed for peak points yet: no
-    v1 task uses it, and it is the slowest step.
+    ``peak_terrain_features`` and ``peak_point_sx`` (P5-04: summit grids are
+    scored with B0 and M1 like route points).
     """
     p = params or TerrainParams()
     pts = conn.execute(
@@ -229,9 +234,11 @@ def peak_terrain(
     with conn:
         dem_id = upsert_dem_source(conn, grid)
         conn.execute("DELETE FROM peak_terrain_features WHERE peak_id = ?", (peak_id,))
+        conn.execute("DELETE FROM peak_point_sx WHERE peak_id = ?", (peak_id,))
         n_outside = 0
         for r, x, y, cv in zip(pts, xs, ys, conv):
-            values = _feature_values(grid, g, *grid.rowcol(x, y), cv)
+            row, col = grid.rowcol(x, y)
+            values = _feature_values(grid, g, row, col, cv)
             if values[0] is None:
                 n_outside += 1
             conn.execute(
@@ -239,6 +246,11 @@ def peak_terrain(
                     params_json, method_version)
                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'unknown', ?, ?)""",
                 (peak_id, r["point_id"], dem_id, *values, params_json, METHOD_VERSION),
+            )
+            conn.executemany(
+                """INSERT INTO peak_point_sx (peak_id, point_id, dem_id, dmax_m, wind_from_true_deg, sx_deg, method_version)
+                   VALUES (?, ?, ?, ?, ?, ?, ?)""",
+                [(peak_id, r["point_id"], dem_id, dmax, wd, val, METHOD_VERSION) for dmax, wd, val in _sx_values(grid, row, col, cv, p)],
             )
     return {
         "peak_id": peak_id,

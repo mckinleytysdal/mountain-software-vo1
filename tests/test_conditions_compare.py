@@ -14,7 +14,7 @@ def test_every_peak_appears_even_without_data(conn):  # noqa: F811
     assert [(r.region_id, r.peak_id) for r in rows] == [("r", "grid_peak"), ("r", "route_peak")]
     for r in rows:
         assert r.snowfall_72h_cm is None and r.transport_hours is None
-        assert set(r.missing) == {"weather", "data age", "official forecast"}
+        assert set(r.missing) == {"weather", "data age", "official forecast", "exposure results"}
     text = cc.render(rows, "2026-11-09T18:00:00Z")
     assert text.count("missing") >= 8
 
@@ -24,8 +24,8 @@ def test_rows_carry_values_and_age(conn):  # noqa: F811
     rows = {r.peak_id: r for r in cc.compare(conn, AS_OF)}
     g = rows["grid_peak"]
     assert (g.snowfall_72h_cm, g.transport_hours, g.wind_hours, g.data_age_hours) == (36.0, 72, 72, 6.0)
-    assert g.missing == ["official forecast"]
-    assert rows["route_peak"].missing == ["weather", "data age", "official forecast"]
+    assert g.missing == ["official forecast", "exposure results"]
+    assert rows["route_peak"].missing == ["weather", "data age", "official forecast", "exposure results"]
 
 
 def test_order_is_region_then_peak_never_by_values(conn):  # noqa: F811

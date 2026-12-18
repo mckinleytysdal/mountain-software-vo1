@@ -30,12 +30,12 @@ is committed.
 |---|---|---|
 | `cli.py` | `mountain` command (argparse sub-commands) | built |
 | `daily.py` | `mountain daily`: every collector once, in order, each guarded, one `source_runs` row per step; `scripts/daily.ps1` wraps it for Task Scheduler (not scheduled) | built (P1-04) |
-| `db.py` | connection, numbered `MIGRATIONS` (13 so far) | built |
+| `db.py` | connection, numbered `MIGRATIONS` (14 so far) | built |
 | `gpx.py`, `geo.py`, `sampling.py`, `routes.py` | GPX parse, thin, 250 m route points, manifest load | built (Module 1) |
 | `route_upload.py` | add a route from an uploaded GPX: check, fingerprint, save to a git-ignored folder, append to the manifest, load (app page Add a route) | built (P3-03) |
 | `weather/` | Open-Meteo client, cell discovery, collector, backfill | built (Module 2) |
 | `terrain/` | DEM window read, slope/aspect/curvature/TPI/Sx, landform map | built (Module 3) |
-| `exposure/` | B0 baseline, M1 index, report, daily scan | built (Module 4) |
+| `exposure/` | B0 baseline, M1 index, report, daily scan; `peak_exposure` scores a summit grid like a route, `score_all` / `mountain exposure all` scores every route and summit grid (also at the end of `mountain daily`), `default_as_of` picks now or the newest hour with weather | built (Module 4, P5-04) |
 | `observations/` | TOML schema, validation, store, nearest route point; `form.py` writes a checked TOML file from the app's "Add an observation" page (P3-01); `report_links.py` records other people's trip reports as link + hand-extracted facts (P3-04) | built |
 | `validation/` | ridge-top stations: model check (`compare`) and routine collection (`collect`, `freshness`; `mountain stations collect`, shown in `mountain status`) | built (P2-03 made it a daily source) |
 | `viewer/` | data queries for the app and the static viewer page; `route_map.py`: points coloured by M1 rank quintile, palette check, pydeck map (P5-02) | built |
@@ -52,7 +52,7 @@ is committed.
 Existing (migrations 1 to 13): `regions`, `peaks` (with summit point since 9), `peak_points`, `peak_point_cells`,
 `peak_terrain_features`, `data_sources`, `source_runs`, `avcan_areas`, `avcan_forecasts`, `peak_forecast_areas`, `min_submissions`, `label_candidates`, `routes`, `route_sources`, `route_points`,
 `weather_cells`, `route_point_cells`, `weather_fetches`, `forecast_snapshots` (with `quality_flag` since 10),
-`dem_sources`, `terrain_features`, `route_point_sx`, `exposure_scores`, `observations`,
+`dem_sources`, `terrain_features`, `route_point_sx`, `exposure_scores`, `peak_point_sx`, `peak_exposure_scores`, `observations`,
 `observation_evidence`, `stations`, `station_obs`, `station_cells`.
 
 Planned (one migration per task, numbers assigned when built):
@@ -63,7 +63,7 @@ Planned (one migration per task, numbers assigned when built):
 ## Conventions
 
 - Times: ISO 8601 UTC strings ending in `Z` in the database.
-- Method versions: every derived row carries `method_version` (for example `m1-sx-transport-v5`).
+- Method versions: every derived row carries `method_version` (for example `m1-sx-transport-v6`).
 - Rerun without duplicates: unique indexes plus `INSERT ... ON CONFLICT DO UPDATE`.
 - Network: each source module takes a `fetch_json` function argument so tests pass a fake.
   See `tests/fake_openmeteo.py` and `validation/stations.py` for the pattern.

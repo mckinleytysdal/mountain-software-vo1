@@ -513,6 +513,39 @@ MIGRATIONS: list[str] = [
     );
     CREATE INDEX label_candidates_status ON label_candidates (review_status);
     """,
+    # 14: P5-04, summit grids scored like routes: wind shelter (Sx) and B0/M1 results per peak point
+    """
+    CREATE TABLE peak_point_sx (
+        peak_id              TEXT NOT NULL,
+        point_id             INTEGER NOT NULL,
+        dem_id               INTEGER NOT NULL REFERENCES dem_sources(dem_id),
+        dmax_m               REAL NOT NULL,
+        wind_from_true_deg   REAL NOT NULL,
+        sx_deg               REAL,
+        method_version       TEXT NOT NULL,
+        PRIMARY KEY (peak_id, point_id, dem_id, dmax_m, wind_from_true_deg),
+        FOREIGN KEY (peak_id, point_id) REFERENCES peak_points(peak_id, point_id) ON DELETE CASCADE
+    );
+
+    -- Same columns and meaning as exposure_scores; the rank is within one summit grid and window.
+    CREATE TABLE peak_exposure_scores (
+        peak_id             TEXT NOT NULL,
+        point_id            INTEGER NOT NULL,
+        method              TEXT NOT NULL CHECK (method IN ('B0', 'M1')),
+        method_version      TEXT NOT NULL,
+        as_of_utc           TEXT NOT NULL,
+        window_start_utc    TEXT NOT NULL,
+        window_end_utc      TEXT NOT NULL,
+        data_age_hours      REAL,
+        inputs_json         TEXT NOT NULL,
+        raw_score           REAL,
+        relative_index      REAL CHECK (relative_index IS NULL OR (relative_index >= 0 AND relative_index <= 1)),
+        detail_json         TEXT,
+        created_at_utc      TEXT NOT NULL,
+        PRIMARY KEY (peak_id, point_id, method, method_version, as_of_utc),
+        FOREIGN KEY (peak_id, point_id) REFERENCES peak_points(peak_id, point_id) ON DELETE CASCADE
+    );
+    """,
 ]
 
 

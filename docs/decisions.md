@@ -699,3 +699,35 @@ README link resolves and web links use https (no network). SPEC section 6 checks
 partly (exposure results for peaks without a route). The `v1.0.0` tag is proposed to McKinley,
 not created. Found while writing the README: the repository has no licence file; listed for
 McKinley.
+
+**D73. Summit grids are scored like routes (P5-04).** A peak with no route track on this
+computer (Athabasca, Sir Douglas) had no exposure results, so SPEC section 6 check 3 failed.
+`peak_terrain` now also stores Sx for the 49 summit-grid points (migration 14:
+`peak_point_sx`), and `peak_exposure` scores them with the same B0 and M1 code as route points
+(`peak_exposure_scores`, same columns; the rank is within one summit grid and window, never
+compared with a route's rank). `mountain exposure all` scores every route and summit grid, and
+`mountain daily` does so after the collectors; scoring is not a data source, so it writes no
+`source_runs` row and does not change the exit code. The summary keeps the route run where a
+peak has one and adds the summit run; the brief speaks for the summit grid only when there is
+no route run (so the earlier snapshots are unchanged), naming the aspect and height of the top
+points. The comparison marks "exposure results" missing when a peak has neither. The Overview
+and Peak pages open at now when a model run was issued in the last 36 h, else at the newest
+hour with stored weather, and say which. Summit-grid points are 250 m rings around the summit,
+not a travel line: the map caption says so.
+
+**D74. Summit temperature above the 700 hPa height uses a standard lapse rate.** The straight
+line from 2 m to 700 hPa was extended above 700 hPa, which turned valley inversions into false
+summit warmth: Athabasca on 2026-12-16 19Z (2 m −13.9 °C at 2,607 m, 700 hPa −7.0 °C at 2,967 m)
+gave +3.0 °C at 3,491 m, and the brief said the surface may have warmed. Above 700 hPa the
+summary now uses the 700 hPa temperature minus 6.5 °C per km (−10.4 °C here). Below 700 hPa
+nothing changes. Summary method version `conditions-summary-v2`. Still an estimate from one
+model; no summit station checks it. Also fixed: the missing-hours note compared whole model hours
+with an `as_of` that had minutes (the CLI default is now), so it said "0 of 24 hours known";
+expected hours now count back from `as_of` rounded down to the hour.
+
+**D75. Lead-0 snowfall is filled from the previous published run.** Every HRDPS single run has
+no snowfall at lead 0 (312 of 312 stored runs; 0 of 14,664 later hours). Because each hour takes
+the newest published run, one hour in six had no snowfall, so snow totals and M1's snow supply
+ran about 17 % low (Athabasca 72 h: 14.5 cm before, 16.4 cm after). When the newest run lacks
+snowfall for an hour, the next-newest run published by `as_of` supplies it; other variables
+still come from the newest run. No look-ahead (tested). M1 version `m1-sx-transport-v6`.

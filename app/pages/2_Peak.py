@@ -70,12 +70,12 @@ def route_detail(conn, routes: list[str]) -> None:
         st.success(f"Saved {n} rows (B0 and M1) for {as_of:%Y-%m-%d %H:%M} UTC.")
 
 
-def exposure_map(conn, peak: str, run: dict | None) -> None:
+def exposure_map(conn, peak: str, run: dict | None, summit_run: dict | None = None) -> None:
     from mountain_software.viewer import route_map as rm
 
     st.subheader("Map")
     points = rm.map_points(conn, run["route_id"], run["as_of_utc"]) if run else []
-    points += rm.summit_points(conn, peak)
+    points += rm.summit_points(conn, peak, summit_run["as_of_utc"] if summit_run else None)
     if not points:
         st.info("No points to map yet.")
         return
@@ -105,11 +105,14 @@ def peak_page(conn) -> None:
     # Optional link parameters, e.g. /Peak?peak=victoria_north&as_of=2026-11-09T18 (used for the README screenshots).
     qp = st.query_params
     want = qp.get("peak", "victoria_north")
+    fresh, why = ex.default_as_of(conn)  # now when data is fresh, else the newest hour with stored weather
     try:
-        start = datetime.strptime(qp["as_of"], "%Y-%m-%dT%H").replace(tzinfo=UTC) if "as_of" in qp else datetime.now(UTC)
+        start = datetime.strptime(qp["as_of"], "%Y-%m-%dT%H").replace(tzinfo=UTC) if "as_of" in qp else fresh
     except ValueError:
         st.warning("Ignored the as_of link parameter: use YYYY-MM-DDTHH (UTC).")
-        start = datetime.now(UTC)
+        start = fresh
+    if "as_of" not in qp:
+        st.caption(f"Opened at {why}.")
     c1, c2, c3 = st.columns(3)
     peak = c1.selectbox("Peak", peaks, index=peaks.index(want) if want in peaks else 0, key="pk_peak")
     day = c2.date_input("As of (UTC date)", value=start.date(), key="pk_day")
@@ -150,11 +153,17 @@ def peak_page(conn) -> None:
         st.altair_chart(snow, width="stretch")
     st.subheader("Exposure points where B0 and M1 agree")
     if s.top_points:
-        st.caption(f"Stored run {s.exposure_run['route_id']} as of {s.exposure_run['as_of_utc']}; {LABEL}, rank 0..1 within the route.")
+        st.caption(f"Route: stored run {s.exposure_run['route_id']} as of {s.exposure_run['as_of_utc']}; {LABEL}, "
+                   "rank 0..1 within the route.")
         st.dataframe(pd.DataFrame(s.top_points), hide_index=True)
-    else:
-        st.info("No stored exposure run for this peak's routes ending by this time. Score one below and save it.")
-    exposure_map(conn, peak, s.exposure_run)
+    if s.summit_points:
+        st.caption(f"Summit grid: stored run as of {s.summit_run['as_of_utc']}; {LABEL}, rank 0..1 within the summit grid "
+                   "(49 points on rings around the summit, not a route).")
+        st.dataframe(pd.DataFrame(s.summit_points), hide_index=True)
+    if not s.top_points and not s.summit_points:
+        st.info("No stored exposure run for this peak ending by this time. Data health > Score every route and "
+                "summit grid stores one; a route can also be scored below.")
+    exposure_map(conn, peak, s.exposure_run, s.summit_run)
     with st.expander(f"Summary and its {len(s.caveats)} caveats (raw)"):
         st.json(s.as_dict())
     routes = vd.route_ids(conn, peak)

@@ -9,6 +9,6 @@ Evidence:
 4. exposure run north_victoria, 2026-11-09T12:00:00Z: km 12.0: M1 0.9, B0 0.95; km 12.5: M1 0.85, B0 0.9166666666666666; km 13.0: M1 0.8, B0 0.8833333333333333; km 13.5: M1 0.75, B0 0.85; km 14.0: M1 0.7, B0 0.8166666666666667
 5. conditions summary, 2026-11-09T18:00:00Z: no caveats
 6. Avalanche Canada, 2026-11-09T00:00:00Z: https://avalanche.ca/forecasts/test-a
-7. method: brief-v1 templates from conditions-summary-v1
+7. method: brief-v1 templates from conditions-summary-v2
 
-_brief-v1, from conditions-summary-v1; thresholds {'snow_trace_cm': 1.0, 'snow_notable_cm': 10.0, 'transport_hours_notable': 12, 'direction_agreement_min': 0.5, 'warming_max_c': 0.0, 'stale_hours': 36.0}_
+_brief-v1, from conditions-summary-v2; thresholds {'snow_trace_cm': 1.0, 'snow_notable_cm': 10.0, 'transport_hours_notable': 12, 'direction_agreement_min': 0.5, 'warming_max_c': 0.0, 'stale_hours': 36.0}_

@@ -26,7 +26,7 @@ from datetime import UTC, datetime, timedelta
 
 from ..exposure.index import ExposureParams, HourlyWeather, best_available_weather
 
-METHOD_VERSION = "conditions-summary-v1"
+METHOD_VERSION = "conditions-summary-v2"  # v2: summit temperature above 700 hPa (D74), summit-grid runs (D73)
 FMT = "%Y-%m-%dT%H:%M:%SZ"
 STALE_AFTER_HOURS = 36.0
 WIND_WINDOW_HOURS = 72
@@ -54,10 +54,14 @@ def circular_mean_deg(directions: list[float], weights: list[float] | None = Non
     return round(math.degrees(math.atan2(x, y)) % 360.0, 1) % 360.0, round(r, 3)
 
 
+STANDARD_LAPSE_C_PER_M = 0.0065
+
+
 def gap_note(name: str, known: list[datetime], as_of: datetime, hours: int, lag_h: float) -> str | None:
     """A caveat for missing hours in a window, or None. Hours missing only at the very end, within the
     publication lag, are archive hours not yet published at ``as_of``: said once, not counted as a gap."""
-    expected = {as_of - timedelta(hours=h) for h in range(hours)}
+    anchor = as_of.replace(minute=0, second=0, microsecond=0)  # model hours are whole hours; as_of may not be
+    expected = {anchor - timedelta(hours=h) for h in range(hours)}
     missing = sorted(expected - set(known))
     if not missing:
         return None
@@ -67,9 +71,16 @@ def gap_note(name: str, known: list[datetime], as_of: datetime, hours: int, lag_
 
 
 def summit_temperature(w: HourlyWeather, z_cell: float | None, z_summit: float | None) -> float | None:
-    """Temperature at summit height from the 2 m and 700 hPa values (straight line in height)."""
+    """Temperature at summit height from the 2 m and 700 hPa values.
+
+    Between the model ground and the 700 hPa height: straight line in height. Above the 700 hPa
+    height: the 700 hPa value with the standard lapse rate (6.5 C per km). Extending the straight
+    line above 700 hPa would turn a valley inversion into false summit warmth (D74).
+    """
     if None in (w.temp_2m_c, w.temp_700_c, w.z_700_m, z_cell, z_summit) or w.z_700_m <= z_cell:
         return None
+    if z_summit > w.z_700_m:
+        return w.temp_700_c - STANDARD_LAPSE_C_PER_M * (z_summit - w.z_700_m)
     k = (z_summit - z_cell) / (w.z_700_m - z_cell)
     return w.temp_2m_c + k * (w.temp_700_c - w.temp_2m_c)
 
@@ -98,6 +109,9 @@ class ConditionsSummary:
     stitched_hours: int = 0
     exposure_run: dict | None = None
     top_points: list[dict] = field(default_factory=list)
+    # P5-04: the newest stored run of the peak's summit grid (ranked within the grid), and its top points.
+    summit_run: dict | None = None
+    summit_points: list[dict] = field(default_factory=list)
     official_forecast: dict | None = None
     caveats: list[str] = field(default_factory=list)
 
@@ -155,6 +169,35 @@ def _exposure(conn: sqlite3.Connection, peak_id: str, as_of: str) -> tuple[dict 
     return {"route_id": run[0], "as_of_utc": run[1], "data_age_hours": run[2]}, top
 
 
+def _summit_exposure(conn: sqlite3.Connection, peak_id: str, as_of: str) -> tuple[dict | None, list[dict]]:
+    """Newest stored summit-grid run of the peak ending by ``as_of``; top points where B0 and M1 agree."""
+    run = conn.execute(
+        """SELECT as_of_utc, data_age_hours FROM peak_exposure_scores WHERE peak_id = ? AND window_end_utc <= ?
+           GROUP BY as_of_utc HAVING COUNT(DISTINCT method) = 2 ORDER BY as_of_utc DESC LIMIT 1""",
+        (peak_id, as_of),
+    ).fetchone()
+    if run is None:
+        return None, []
+    rows = conn.execute(
+        """SELECT m.point_id, m.relative_index, b.relative_index, pp.lat, pp.lon, t.dem_elev_m, t.aspect_true_deg,
+                  t.landform_class
+           FROM peak_exposure_scores m
+           JOIN peak_exposure_scores b ON b.peak_id = m.peak_id AND b.point_id = m.point_id
+                AND b.as_of_utc = m.as_of_utc AND b.method = 'B0'
+           JOIN peak_points pp ON pp.peak_id = m.peak_id AND pp.point_id = m.point_id
+           LEFT JOIN peak_terrain_features t ON t.peak_id = m.peak_id AND t.point_id = m.point_id
+           WHERE m.peak_id = ? AND m.as_of_utc = ? AND m.method = 'M1'
+             AND m.relative_index IS NOT NULL AND b.relative_index IS NOT NULL""",
+        (peak_id, run[0]),
+    ).fetchall()
+    ranked = sorted(rows, key=lambda r: (-min(r[1], r[2]), -r[1], r[0]))[:TOP_POINTS]
+    top = [{"point_id": r[0], "m1_relative": round(r[1], 3), "b0_relative": round(r[2], 3),
+            "both_at_least": round(min(r[1], r[2]), 3), "lat": r[3], "lon": r[4],
+            "elev_m": None if r[5] is None else round(r[5]), "aspect_deg": None if r[6] is None else round(r[6]),
+            "landform": r[7]} for r in ranked]
+    return {"peak_id": peak_id, "as_of_utc": run[0], "data_age_hours": run[1]}, top
+
+
 def _official(conn: sqlite3.Connection, peak_id: str, as_of: str) -> dict | None:
     row = conn.execute(
         """SELECT a.title, f.date_issued_utc, f.valid_until_utc, f.url, f.owner FROM peak_forecast_areas pfa
@@ -191,8 +234,13 @@ def summarise(conn: sqlite3.Connection, peak_id: str, as_of: datetime, params: E
         s.caveats.append("the newest stored official forecast had expired by this time")
 
     s.exposure_run, s.top_points = _exposure(conn, peak_id, stamp)
-    if s.exposure_run is None:
+    s.summit_run, s.summit_points = _summit_exposure(conn, peak_id, stamp)
+    if s.exposure_run is None and s.summit_run is None:
         s.caveats.append("no stored exposure run (B0 and M1) for this peak's routes ending by this time")
+    elif s.exposure_run is None:
+        lag_h = (as_of - datetime.strptime(s.summit_run["as_of_utc"], FMT).replace(tzinfo=UTC)).total_seconds() / 3600
+        if lag_h > STALE_AFTER_HOURS:
+            s.caveats.append(f"the newest summit-grid exposure run is {lag_h / 24:.1f} days older than this time")
     else:
         lag_h = (as_of - datetime.strptime(s.exposure_run["as_of_utc"], FMT).replace(tzinfo=UTC)).total_seconds() / 3600
         if lag_h > STALE_AFTER_HOURS:
@@ -288,6 +336,12 @@ def render(s: ConditionsSummary) -> str:
                      "B0 and M1 agree (relative exposure to potential wind loading, 0-1):")
         for t in s.top_points:
             lines.append(f"    km {t['km_along']:6.2f}  M1 {t['m1_relative']:.2f}  B0 {t['b0_relative']:.2f}")
+    if s.summit_run:
+        lines.append(f"  summit-grid exposure run as of {s.summit_run['as_of_utc']}: top points where B0 and M1 agree "
+                     "(rank within the summit grid, 0-1):")
+        for t in s.summit_points:
+            lines.append(f"    point {t['point_id']:3d}  {v(t['elev_m'], ' m')}  aspect {v(t['aspect_deg'], ' deg')}  "
+                         f"M1 {t['m1_relative']:.2f}  B0 {t['b0_relative']:.2f}")
     f = s.official_forecast
     if f and f["issued_utc"]:
         lines.append(f"  official forecast: {f['area_title']}, issued {f['issued_utc']} by {f['owner']}: {f['url']}")

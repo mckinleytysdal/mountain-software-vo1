@@ -48,6 +48,8 @@ STEPS = [
     ("Ridge-top stations", ["stations", "collect"]),
     ("Propose label candidates", ["labels", "propose"]),
     ("Evaluate B0 vs M1", ["evaluate"]),
+    ("Score every route and summit grid (now)", ["exposure", "all"]),
+    ("Daily round: collect everything, then score", ["daily"]),
     ("Daily round (dry run: list steps only)", ["daily", "--dry-run"]),
     ("Run tests", None),
 ]

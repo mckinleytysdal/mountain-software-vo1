@@ -76,16 +76,33 @@ def map_points(conn: sqlite3.Connection, route_id: str, as_of_utc: str) -> list[
     return out
 
 
-def summit_points(conn: sqlite3.Connection, peak_id: str) -> list[dict]:
-    """A peak's summit-grid points (no exposure run yet: shown unranked)."""
+def summit_points(conn: sqlite3.Connection, peak_id: str, as_of_utc: str | None = None) -> list[dict]:
+    """A peak's summit-grid points, ranked by the stored summit-grid run for ``as_of_utc`` (P5-04).
+
+    Without a run (or ``as_of_utc``) the points are shown unranked. The rank is within the summit
+    grid and window, never compared with a route's rank.
+    """
     rows = _q(conn, """SELECT pp.point_id, pp.lat, pp.lon, ROUND(t.dem_elev_m) AS elev_m,
-                              ROUND(t.aspect_true_deg) AS aspect, t.landform_class
-                       FROM peak_points pp LEFT JOIN peak_terrain_features t
-                         ON t.peak_id = pp.peak_id AND t.point_id = pp.point_id
-                       WHERE pp.peak_id = ? ORDER BY pp.point_id""", (peak_id,))
-    return [{"kind": "summit-grid point", "id": f"{peak_id} #{r['point_id']}", "lat": r["lat"], "lon": r["lon"],
-             "elev_m": r["elev_m"], "aspect_deg": r["aspect"], "landform": r["landform_class"], "m1": None, "b0": None,
-             "data_age_h": None, "band": "no rank (summit grids are not scored yet)", "colour": NO_RANK} for r in rows]
+                              ROUND(t.aspect_true_deg) AS aspect, t.landform_class,
+                              m.relative_index AS m1, b.relative_index AS b0, m.data_age_hours AS age
+                       FROM peak_points pp
+                       LEFT JOIN peak_terrain_features t ON t.peak_id = pp.peak_id AND t.point_id = pp.point_id
+                       LEFT JOIN peak_exposure_scores m ON m.peak_id = pp.peak_id AND m.point_id = pp.point_id
+                            AND m.method = 'M1' AND m.as_of_utc = ?
+                       LEFT JOIN peak_exposure_scores b ON b.peak_id = pp.peak_id AND b.point_id = pp.point_id
+                            AND b.method = 'B0' AND b.as_of_utc = ?
+                       WHERE pp.peak_id = ? ORDER BY pp.point_id""", (as_of_utc, as_of_utc, peak_id))
+    out = []
+    for r in rows:
+        q = quintile(r["m1"])
+        out.append({"kind": "summit-grid point", "id": f"{peak_id} #{r['point_id']}", "lat": r["lat"], "lon": r["lon"],
+                    "elev_m": r["elev_m"], "aspect_deg": r["aspect"], "landform": r["landform_class"],
+                    "m1": None if r["m1"] is None else round(r["m1"], 2), "b0": None if r["b0"] is None else round(r["b0"], 2),
+                    "data_age_h": None if r["age"] is None else round(r["age"], 1),
+                    "band": ("no rank (no summit-grid run for this time)" if q is None
+                             else QUINTILE_LABELS[q] + " (within the summit grid)"),
+                    "colour": colour_for(r["m1"])})
+    return out
 
 
 def deck(points: list[dict]):

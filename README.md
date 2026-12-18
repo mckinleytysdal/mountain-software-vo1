@@ -108,7 +108,8 @@ responses go to `data/raw/` (git-ignored).
   below the ridges; ridge wind is estimated, not measured.
 - Before April 2026 only stitched archive values exist, so their issue time,
   and the data age, is unknown.
-- Summit-point grids are not yet scored; exposure results need a route.
+- Peaks without a route on this computer are scored on a 49-point summit grid (rings
+  around the summit), which is coarser than a route and not a travel line.
 - Surface type (glacier, rock, snow cover) is not modelled.
 
 ## Data and licences

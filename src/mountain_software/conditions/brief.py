@@ -139,7 +139,24 @@ def _temperature(s: ConditionsSummary, t: BriefThresholds) -> Sentence:
                     ev, "cold")
 
 
+def _summit_exposure(s: ConditionsSummary) -> Sentence:
+    """P5-04: a peak without a route speaks for its summit grid (points ranked within the grid)."""
+    r = s.summit_run
+    where = ", ".join(
+        f"{compass(p['aspect_deg'])}-facing at about {p['elev_m']:.0f} m" if p["aspect_deg"] is not None and p["elev_m"] is not None
+        else f"point {p['point_id']}" for p in s.summit_points[:3])
+    return Sentence(f"In the stored exposure run for the {s.peak_id} summit grid, the points where the aspect rule (B0) "
+                    f"and the terrain index (M1) both rank highest for relative exposure to potential wind loading are "
+                    f"{where}.",
+                    [Evidence(f"summit-grid exposure run {r['peak_id']}", r["as_of_utc"],
+                              "; ".join(f"point {p['point_id']} ({p['elev_m']} m, aspect {p['aspect_deg']}°): "
+                                        f"M1 {p['m1_relative']}, B0 {p['b0_relative']}" for p in s.summit_points))],
+                    "exposure")
+
+
 def _exposure(s: ConditionsSummary) -> Sentence:
+    if not s.exposure_run and s.summit_run and s.summit_points:
+        return _summit_exposure(s)
     if not s.exposure_run:
         return Sentence("No exposure run (aspect rule B0 and terrain index M1) is stored for this peak's routes at "
                         "this time.", [Evidence("exposure_scores", s.as_of_utc, "no run ending by this time")], "gap")

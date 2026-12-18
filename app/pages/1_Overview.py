@@ -36,9 +36,11 @@ def compare_table(conn) -> None:
 
     st.subheader("Every peak side by side")
     st.caption("Sorted by region and peak, never ranked. Compare rows only when their data ages are similar.")
+    start, why = ex.default_as_of(conn)
+    st.caption(f"Opened at {why}.")
     c1, c2 = st.columns(2)
-    day = c1.date_input("As of (UTC date)", value=datetime.now(UTC).date(), key="cmp_day")
-    hour = c2.number_input("UTC hour", 0, 23, datetime.now(UTC).hour, key="cmp_hour")
+    day = c1.date_input("As of (UTC date)", value=start.date(), key="cmp_day")
+    hour = c2.number_input("UTC hour", 0, 23, start.hour, key="cmp_hour")
     as_of = datetime(day.year, day.month, day.day, int(hour), tzinfo=UTC)
     rows = [r.as_dict() for r in compare(conn, as_of)]
     df = pd.DataFrame(rows)

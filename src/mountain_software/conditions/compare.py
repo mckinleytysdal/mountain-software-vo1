@@ -46,6 +46,7 @@ def compare(conn: sqlite3.Connection, as_of: datetime) -> list[CompareRow]:
             ("weather", s.wind_hours == 0 and not s.snowfall_cm),
             ("data age", s.data_age_hours is None),
             ("official forecast", not f.get("issued_utc")),
+            ("exposure results", s.exposure_run is None and s.summit_run is None),
         ) if gone]
         rows.append(CompareRow(
             region_id=region_id, peak_id=peak_id, snowfall_72h_cm=s.snowfall_cm.get("72h"),

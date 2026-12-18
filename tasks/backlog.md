@@ -49,6 +49,7 @@ Status values: `todo`, `doing`, `blocked` (say why), `done`.
 | P5-01 | App v1: multipage Streamlit | L | P4-02, P4-04, P3-02 | done | [brief](phase-5/P5-01-app-multipage.md) |
 | P5-02 | Route map coloured by relative exposure | M | P5-01 | done | [brief](phase-5/P5-02-route-map.md) |
 | P5-03 | Portfolio pack and v1 release | S | P5-01, P5-02, P4-03 | done | [brief](phase-5/P5-03-portfolio-pack.md) |
+| P5-04 | Baseline app on live data, every peak scored | M | P5-02 | done | [brief](phase-5/P5-04-baseline-app.md) |
 
 ## Needs McKinley (blocking or soon)
 

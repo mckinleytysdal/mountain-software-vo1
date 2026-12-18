@@ -9,6 +9,6 @@ Evidence:
 4. exposure_scores, 2026-11-09T18:00:00Z: no run ending by this time
 5. conditions summary, 2026-11-09T18:00:00Z: no weather known by this time for this peak's cell; no stored exposure run (B0 and M1) for this peak's routes ending by this time
 6. Avalanche Canada: https://avalanche.ca/forecasts
-7. method: brief-v1 templates from conditions-summary-v1
+7. method: brief-v1 templates from conditions-summary-v2
 
-_brief-v1, from conditions-summary-v1; thresholds {'snow_trace_cm': 1.0, 'snow_notable_cm': 10.0, 'transport_hours_notable': 12, 'direction_agreement_min': 0.5, 'warming_max_c': 0.0, 'stale_hours': 36.0}_
+_brief-v1, from conditions-summary-v2; thresholds {'snow_trace_cm': 1.0, 'snow_notable_cm': 10.0, 'transport_hours_notable': 12, 'direction_agreement_min': 0.5, 'warming_max_c': 0.0, 'stale_hours': 36.0}_

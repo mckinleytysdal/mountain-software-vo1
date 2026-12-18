@@ -309,7 +309,7 @@ story += [
         ["Check", "Status"],
         ["Every Phase 1-5 task done", "Done (16 of 16)"],
         ["uv sync --locked --group app and uv run pytest -q pass on a clean checkout and in CI", "Clean checkout: done (fresh clone on Windows). CI: runs when the branches are pushed"],
-        ["App shows every v1 peak with summary, brief, exposure results and official link", "<b>Partly</b>: all three peaks show summary, brief and link; exposure results only for North Victoria (summit grids are not scored; third-party tracks stay local)"],
+        ["App shows every v1 peak with summary, brief, exposure results and official link", "Done: all three peaks show summary, brief, ranked exposure points and link; Athabasca and Sir Douglas from their summit grids (their tracks stay local)"],
         ["Scoring harness reports a result or \"not enough labels\" with the count", "Done: \"not enough labels (0)\""],
         ["A learning-log entry for each phase", "<b>Not yet</b>: written when McKinley asks for each teach-after session"],
     ], [3.6 * inch, 3.4 * inch]),

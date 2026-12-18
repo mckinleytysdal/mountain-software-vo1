@@ -87,7 +87,7 @@ def exposure_map(conn, peak: str, run: dict | None) -> None:
     st.markdown(f"**{rm.LEGEND}:** {swatches} "
                 f'<span style="display:inline-block;width:14px;height:14px;background:{rm.NO_RANK};'
                 f'border:1px solid #17212b;vertical-align:middle"></span> no rank', unsafe_allow_html=True)
-    st.caption("Base map: CARTO via Streamlit. Colours step from light teal to deep purple and avoid the avalanche "
+    st.caption("Base map: © OpenStreetMap contributors, © CARTO (Streamlit default). Colours step from light teal to deep purple and avoid the avalanche "
                "danger-scale colours. Hover a point for its elevation, aspect, landform, M1, B0 and data age.")
 
 
@@ -102,10 +102,18 @@ def peak_page(conn) -> None:
 
         empty_guidance()
         return
+    # Optional link parameters, e.g. /Peak?peak=victoria_north&as_of=2026-11-09T18 (used for the README screenshots).
+    qp = st.query_params
+    want = qp.get("peak", "victoria_north")
+    try:
+        start = datetime.strptime(qp["as_of"], "%Y-%m-%dT%H").replace(tzinfo=UTC) if "as_of" in qp else datetime.now(UTC)
+    except ValueError:
+        st.warning("Ignored the as_of link parameter: use YYYY-MM-DDTHH (UTC).")
+        start = datetime.now(UTC)
     c1, c2, c3 = st.columns(3)
-    peak = c1.selectbox("Peak", peaks, index=peaks.index("victoria_north") if "victoria_north" in peaks else 0, key="pk_peak")
-    day = c2.date_input("As of (UTC date)", value=datetime.now(UTC).date(), key="pk_day")
-    hour = c3.number_input("UTC hour", 0, 23, datetime.now(UTC).hour, key="pk_hour")
+    peak = c1.selectbox("Peak", peaks, index=peaks.index(want) if want in peaks else 0, key="pk_peak")
+    day = c2.date_input("As of (UTC date)", value=start.date(), key="pk_day")
+    hour = c3.number_input("UTC hour", 0, 23, start.hour, key="pk_hour")
     as_of = datetime(day.year, day.month, day.day, int(hour), tzinfo=UTC)
     s = summarise(conn, peak, as_of)
     if s.wind_hours == 0 and not s.snowfall_cm:

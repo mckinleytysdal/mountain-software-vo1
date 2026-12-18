@@ -24,12 +24,17 @@ LABEL = "relative exposure to potential wind loading"
 # Colour ramp for the index: white to purple-blue, chosen so it does not look
 # like the avalanche danger scale.
 RAMP = ["#e4e9f2", "#3a3283"]
-DEFAULT_DB = str(ROOT / "data/processed/mountain.sqlite")
+DEFAULT_DB = "data/processed/mountain.sqlite"  # relative paths are read from the repository folder
+
+
+def resolve(path: str) -> Path:
+    p = Path(path)
+    return p if p.is_absolute() else ROOT / p
 
 
 @st.cache_resource
 def connect(path: str):
-    return db.connect(path, check_same_thread=False)
+    return db.connect(resolve(path), check_same_thread=False)
 
 
 def setup_page(title: str):
@@ -42,7 +47,7 @@ def setup_page(title: str):
     st.session_state.setdefault("db", DEFAULT_DB)
     path = st.sidebar.text_input("Database", value=st.session_state["db"], key=f"_db_{title}")
     st.session_state["db"] = path
-    if not Path(path).exists():
+    if not resolve(path).exists():
         st.sidebar.warning("No database file yet: it is created empty. Start with Data health > Load routes.")
     return connect(path), path
 

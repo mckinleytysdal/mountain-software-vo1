@@ -151,3 +151,25 @@ def test_peak_page_has_map_and_exact_legend(fixture_db):
     at = _app(fixture_db, "2_Peak.py")
     assert any(LEGEND in m.value for m in at.markdown)
     assert len(at.get("deck_gl_json_chart")) == 1
+
+
+def test_peak_page_reads_link_parameters(fixture_db):
+    at = st_testing.AppTest.from_file(HOME, default_timeout=90)
+    at.session_state["db"] = str(fixture_db)
+    at.run()
+    at.switch_page("pages/2_Peak.py")
+    at.query_params["peak"] = "sir_douglas"
+    at.query_params["as_of"] = "2026-11-09T18"
+    at.run()
+    assert not at.exception
+    assert at.selectbox(key="pk_peak").value == "sir_douglas" and at.number_input(key="pk_hour").value == 18
+    assert any("Conditions brief: sir_douglas, as of 2026-11-09T18:00:00Z" in m.value for m in at.markdown)
+
+
+def test_relative_database_path_is_read_from_the_repository():
+    import sys
+
+    sys.path.insert(0, str(ROOT / "app"))
+    from common import resolve
+
+    assert resolve("data/processed/x.sqlite") == ROOT / "data/processed/x.sqlite"

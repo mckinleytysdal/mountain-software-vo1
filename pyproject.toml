@@ -20,6 +20,9 @@ mountain = "mountain_software.cli:main"
 dev = [
     "pytest>=8.3",
 ]
+docs = [
+    "reportlab>=4.2",
+]
 app = [
     "streamlit>=1.40",
 ]

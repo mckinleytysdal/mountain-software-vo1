@@ -19,10 +19,10 @@ Make the project presentable: README, screenshots, refreshed overview PDF, v1 ta
 
 ## Acceptance criteria
 
-- [ ] Every SPEC.md section 6 check is marked passed or explicitly not, with how it was checked.
-- [ ] README links all resolve (test).
-- [ ] `uv run pytest -q` passes; `tests/test_wording.py` passes.
-- [ ] Decisions recorded in `docs/decisions.md`; `docs/architecture.md` updated if a table, package or command was added.
+- [x] Every SPEC.md section 6 check is marked passed or explicitly not, with how it was checked.
+- [x] README links all resolve (test).
+- [x] `uv run pytest -q` passes; `tests/test_wording.py` passes.
+- [x] Decisions recorded in `docs/decisions.md`; `docs/architecture.md` updated if a table, package or command was added.
 
 ## Verify
 

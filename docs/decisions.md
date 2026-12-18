@@ -683,3 +683,19 @@ legend reads exactly "relative exposure to potential wind loading (rank within t
 window)". The tooltip shows point id, elevation, aspect, landform, M1, B0, rank fifth and data
 age. A topographic base layer (contours or hillshade) is McKinley's idea in the backlog and
 still needs a decision on tiles and licence; it is not built here.
+
+**D72. Portfolio pack (P5-03).** The overview PDF needs ReportLab, which was never declared, so
+it goes in a new `docs` dependency group (`uv sync --group docs`), out of the app and the
+package; ReportLab is BSD-licensed. The script now runs with no arguments and finds DejaVu
+fonts on Linux or Arial and Consolas on Windows, so the brief's verify command works on
+McKinley's PC. README screenshots are crops of the Peak page for North Victoria at
+2026-11-09 18:00 UTC, taken with headless Microsoft Edge (no window shown) from the local app
+and colour-reduced to keep them small. To make that reproducible the Peak page reads
+`?peak=...&as_of=YYYY-MM-DDTHH` link parameters. The app shows the database path relative to
+the repository (`data/processed/mountain.sqlite`) so screenshots carry no user folder path.
+The map caption now credits OpenStreetMap as well as CARTO. A test checks that every local
+README link resolves and web links use https (no network). SPEC section 6 checks are in
+`docs/status.md`; two are not met yet (CI on the pushed branches, learning-log entries) and one
+partly (exposure results for peaks without a route). The `v1.0.0` tag is proposed to McKinley,
+not created. Found while writing the README: the repository has no licence file; listed for
+McKinley.

@@ -1,4 +1,13 @@
-"""Build docs/mountain-software-overview.pdf (project overview for a coordinator)."""
+"""Build docs/mountain-software-overview.pdf (project overview).
+
+    uv sync --group docs
+    uv run python scripts/make_overview_pdf.py [REPO] [OUT] [IMG_LANDFORM] [IMG_EXPOSURE]
+
+Every argument is optional: REPO defaults to this repository, OUT to
+docs/mountain-software-overview.pdf, the exposure image to docs/img/peak-map.png
+(the app's map, see README), and the landform image is skipped when absent.
+Fonts: DejaVu Sans where installed (Linux), else Arial / Consolas (Windows).
+"""
 
 import sys
 from pathlib import Path
@@ -10,19 +19,26 @@ from reportlab.lib.styles import ParagraphStyle
 from reportlab.lib.units import inch
 from reportlab.pdfbase import pdfmetrics
 from reportlab.pdfbase.ttfonts import TTFont
+from reportlab.lib.utils import ImageReader
 from reportlab.platypus import (
     Image, KeepTogether, PageBreak, Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle,
 )
 
-REPO = Path(sys.argv[1])
-OUT = Path(sys.argv[2])
-IMG_LANDFORM = Path(sys.argv[3])
-IMG_EXPOSURE = Path(sys.argv[4])
+ARGS = sys.argv[1:] + [None] * 4
+REPO = Path(ARGS[0]) if ARGS[0] else Path(__file__).resolve().parents[1]
+OUT = Path(ARGS[1]) if ARGS[1] else REPO / "docs/mountain-software-overview.pdf"
+IMG_LANDFORM = Path(ARGS[2]) if ARGS[2] else REPO / "docs/img/landform-north-victoria.png"
+IMG_EXPOSURE = Path(ARGS[3]) if ARGS[3] else REPO / "docs/img/peak-map.png"
 
-F = "/usr/share/fonts/truetype/dejavu/"
-pdfmetrics.registerFont(TTFont("Body", F + "DejaVuSans.ttf"))
-pdfmetrics.registerFont(TTFont("Body-Bold", F + "DejaVuSans-Bold.ttf"))
-pdfmetrics.registerFont(TTFont("Mono", F + "DejaVuSansMono.ttf"))
+FONT_SETS = [
+    ("/usr/share/fonts/truetype/dejavu/", "DejaVuSans.ttf", "DejaVuSans-Bold.ttf", "DejaVuSansMono.ttf"),
+    ("C:/Windows/Fonts/", "DejaVuSans.ttf", "DejaVuSans-Bold.ttf", "DejaVuSansMono.ttf"),
+    ("C:/Windows/Fonts/", "arial.ttf", "arialbd.ttf", "consola.ttf"),
+]
+F, BODY, BOLD, MONO = next(f for f in FONT_SETS if all(Path(f[0], n).exists() for n in f[1:]))
+pdfmetrics.registerFont(TTFont("Body", F + BODY))
+pdfmetrics.registerFont(TTFont("Body-Bold", F + BOLD))
+pdfmetrics.registerFont(TTFont("Mono", F + MONO))
 from reportlab.pdfbase.pdfmetrics import registerFontFamily  # noqa: E402
 
 registerFontFamily("Body", normal="Body", bold="Body-Bold", italic="Body", boldItalic="Body-Bold")
@@ -77,11 +93,17 @@ def table(rows, widths, header=True, hl_rows=()):
 W = 7.0 * inch
 
 
+def picture(path, width, caption):
+    w, h = ImageReader(str(path)).getSize()
+    return KeepTogether([Image(str(path), width=width, height=width * h / w), P(caption, "small")])
+
+
+
 def footer(c, doc):
     c.saveState()
     c.setFont("Body", 7.5)
     c.setFillColor(MUTED)
-    c.drawString(0.75 * inch, 0.5 * inch, "Mountain Software · project overview · updated 3 Dec 2026 · exploratory research, not a hazard rating or official warning")
+    c.drawString(0.75 * inch, 0.5 * inch, "Mountain Software · project overview · updated 18 Dec 2026 (v1) · exploratory research, not a hazard rating or official warning")
     c.drawRightString(7.75 * inch, 0.5 * inch, f"Page {doc.page}")
     c.restoreState()
 
@@ -89,9 +111,9 @@ def footer(c, doc):
 story = []
 story += [
     P("Mountain Software", "title"),
-    P("Project overview: every module, what is complete, what was brainstormed, and what comes next. "
-      "Prepared 20 November 2026, updated 3 December 2026, for McKinley Tysdal. Repository mckinleytysdal/mountain-software-vo1, branch "
-      "claude/friendly-galileo-6jgqu5 (draft pull request #1, automated tests passing).", "sub"),
+    P("Project overview: every module, what v1 added, what is checked, and what comes next. "
+      "Prepared 20 November 2026, updated 18 December 2026 for v1, by McKinley Tysdal. "
+      "Repository github.com/mckinleytysdal/mountain-software-vo1.", "sub"),
     P("The question", "h1"),
     P("Does combining weather history, terrain from an elevation model (DEM), and dated human observations explain where "
       "wind <b>loads</b> snow and where it <b>scours</b> it on Canadian Rockies peaks better than the simple rule "
@@ -104,13 +126,16 @@ story += [
     P("At a glance", "h1"),
     table([
         ["Area", "State"],
-        ["Pipeline (5 modules)", "Built and tested: 142 automated tests, no network needed; continuous integration on GitHub"],
-        ["Routes", "All 4 real tracks loaded; hand-checked distances reproduced"],
+        ["Pipeline (5 modules + v1)", "Built and tested: more than 430 automated tests, no network needed; continuous integration on GitHub"],
+        ["Routes", "4 real tracks; hand-checked distances reproduced. Only McKinley's own track is public"],
+        ["v1 sources", "Avalanche Canada forecasts and areas, Mountain Information Network reports (161, Dec 2025 - Feb 2026, wind fields only), 3 ridge-top stations; one daily run script (not scheduled)"],
+        ["v1 input", "App forms for field observations, trip-report links and new routes; review queue for 165 MIN label candidates"],
+        ["v1 interpretation", "Per-peak conditions summary and template brief, every sentence numbered to its evidence; all peaks side by side; six-page app with an exposure map"],
         ["Weather", "16 real model cells; 30 / 30 / 90 days of forecasts stored for Icefield / Burstall / Lake Louise"],
         ["Terrain", "Slope, aspect, landform class and wind shelter for all 287 route points"],
         ["Exposure index", "Runs on every route; North Victoria explored in depth"],
         ["Model check", "Compared with 3 real mountain weather stations over 90 days"],
-        ["Research answer", "<b>Not yet possible</b>: needs field observations labelled \"loaded\" or \"scoured\" (0 so far)"],
+        ["Research answer", "<b>Not yet possible</b>: the scoring harness runs and reports \"not enough labels (0)\"; needs reviewed labels"],
     ], [1.6 * inch, 5.4 * inch]),
     Spacer(1, 6),
     P("The pipeline in one line: GPX track → route points every 250 m → each point's weather-model cell and hourly weather "
@@ -187,8 +212,7 @@ story += [
     P("Not yet classified: surface type (glacier, rock, snow). It needs glacier outlines and satellite imagery."),
 ]
 if IMG_LANDFORM.exists():
-    story += [KeepTogether([Image(str(IMG_LANDFORM), width=5.6 * inch, height=5.6 * inch * 0.798),
-                            P("North Victoria: rule-based landform classes from the 30 m DEM, with the route. Exploratory; not a hazard map.", "small")])]
+    story += [picture(IMG_LANDFORM, 5.6 * inch, "North Victoria: rule-based landform classes from the 30 m DEM, with the route. Exploratory; not a hazard map.")]
 
 # ---------------- Module 4
 story += [
@@ -204,9 +228,11 @@ story += [
     ]),
 ]
 if IMG_EXPOSURE.exists():
-    story += [KeepTogether([Image(str(IMG_EXPOSURE), width=5.6 * inch, height=5.6 * inch * 0.679),
-                            P("North Victoria, 72 hours ending 9 Nov 2026 18:00 UTC. Darker = higher relative exposure to potential wind loading "
-                              "(a rank within this route, not a hazard rating). The upper NE ridge ranks highest, the lee of that storm's WSW wind.", "small")])]
+    story += [picture(IMG_EXPOSURE, 6.2 * inch,
+                      "North Victoria, 72 hours ending 9 Nov 2026 18:00 UTC, as the app's Peak page maps it. Darker purple = higher relative "
+                      "exposure to potential wind loading (fifths of a rank within this route, not a hazard rating); grey = summit-grid points, not "
+                      "scored yet. The upper ridge below the summit ranks highest, the lee of that storm's SW-WSW wind. "
+                      "Base map © OpenStreetMap contributors, © CARTO.")]
 
 # ---------------- Module 5
 story += [
@@ -220,16 +246,32 @@ story += [
     ]),
 ]
 
+# ---------------- v1
+story += [
+    P("v1: aggregation, input and interpretation (complete)", "h1"),
+    table([
+        ["Phase", "What was built"],
+        ["1 Foundation", "<b>mountain status</b> (coverage and freshness per route and summit grid); peak catalogue with summit-point grids, so a peak needs no GPX; source registry, run log and range checks; <b>mountain daily</b>, every collector once, each guarded."],
+        ["2 Aggregation", "Avalanche Canada forecasts and forecast areas (each peak placed by its summit grid); MIN field reports, wind fields only, raw responses kept local; three ridge-top stations as a daily source."],
+        ["3 Input", "App forms that write checked observation files; MIN text and ticked fields turned into label candidates (loaded, scoured, mixed, none seen) with quoted evidence, for human review; add a route from the app; trip-report links stored as link plus extracted facts."],
+        ["4 Interpretation", "Conditions summary per peak as known at a time (no look-ahead); a template brief where every sentence cites numbered evidence; all peaks side by side; B0 vs M1 scoring harness with date and region splits and a paired bootstrap."],
+        ["5 App", "Six pages (Overview, Peak, Input, Research, Data health, Decisions); Peak page with data-age banner, official forecast link, brief, 72 h wind and snowfall charts and the exposure map in a teal-to-purple palette tested to avoid danger-scale colours."],
+    ], [1.3 * inch, 5.7 * inch]),
+    Spacer(1, 6),
+    P("What the scoring harness found (18 Dec 2026): 0 reviewed labels, so nothing is scored. It also showed that the nearest MIN "
+      "label candidates are about 700 m from a route point, beyond the 300 m link distance, so MIN labels will need either "
+      "scored summit grids or a different rule before they can test the index. Recorded as an open choice, not changed silently."),
+]
+
 # ---------------- Extras
 story += [
     P("Supporting work", "h1"),
     table([
         ["Piece", "What it does"],
         ["Station check", "Compares model wind and temperature with three Avalanche Canada / Parks Canada stations, each against its own model cell, over 90 days. Only summary statistics are published (data terms)."],
-        ["Status web page", "Private page with the checklist, each finding with its evidence, a clickable North Victoria storm explaining every point's score, routes, and all 47 decisions."],
         ["Local app", "Streamlit app (uv run streamlit run app/Home.py): pages Overview, Peak, Input, Research, Data health and Decisions; conditions brief per peak, forms for observations and routes, label review, and buttons that run each pipeline step."],
-        ["Documentation", "Decision log (D1-D47 with reasons), weather-data notes, station results, literature sources, research log, status against the spec."],
-        ["Quality", "142 tests; GitHub continuous integration; an independent code review found two look-ahead bugs, both fixed with regression tests."],
+        ["Documentation", "Decision log (D1-D72 with reasons), weather-data notes, station results, literature sources, research log, status against the spec."],
+        ["Quality", "More than 430 tests; GitHub continuous integration; a wording test fails on banned words in code and docs; an independent code review found two look-ahead bugs, both fixed with regression tests."],
     ], [1.4 * inch, 5.6 * inch]),
 ]
 
@@ -262,19 +304,17 @@ story += [
 
 # ---------------- Status vs spec
 story += [
-    P("Status against the Prototype 0 specification", "h1"),
+    P("Status against the v1 \"done\" checks (SPEC.md section 6)", "h1"),
     table([
         ["Check", "Status"],
-        ["Repo runs from a clean checkout; tests pass", "Done"],
-        ["Every track has a source record; no third-party GPX in git", "Done"],
-        ["Hand-checked route numbers reproduced", "Done (one point count not reproducible, documented)"],
-        ["Each weather cell fetched once; issue and valid time separate; raw responses kept; no duplicates on rerun", "Done"],
-        ["Backfill 30 / 30 / 90 days plus the two trip dates; issue-time limits documented", "Done"],
-        ["Daily schedule not switched on", "Done (waits for the Mini PC)"],
-        ["One peak's terrain classes and exposure index, reproducible", "Done (North Victoria; all routes computed)"],
-        ["At least 10 field observations", "<b>Waiting</b>: 77 stored, 0 with a wind-effect label"],
-        ["Test whether M1 beats B0", "<b>Waiting</b> on those labels"],
-    ], [4.6 * inch, 2.4 * inch]),
+        ["Every Phase 1-5 task done", "Done (16 of 16)"],
+        ["uv sync --locked --group app and uv run pytest -q pass on a clean checkout and in CI", "Clean checkout: done (fresh clone on Windows). CI: runs when the branches are pushed"],
+        ["App shows every v1 peak with summary, brief, exposure results and official link", "<b>Partly</b>: all three peaks show summary, brief and link; exposure results only for North Victoria (summit grids are not scored; third-party tracks stay local)"],
+        ["Scoring harness reports a result or \"not enough labels\" with the count", "Done: \"not enough labels (0)\""],
+        ["A learning-log entry for each phase", "<b>Not yet</b>: written when McKinley asks for each teach-after session"],
+    ], [3.6 * inch, 3.4 * inch]),
+    P("The Prototype 0 checks all passed except \"at least 10 field observations\" (77 drafts, 0 with a wind-effect label); "
+      "see docs/status.md.", "small"),
 ]
 
 # ---------------- Brainstormed
@@ -297,9 +337,10 @@ story += [
     P("What comes next", "h1"),
     P("Near term", "h2"),
     *bullets([
-        "About 10 labelled field observations: one line per notable slope with time and place, saying whether wind <b>added</b> snow (pillowy, slab, fresh cornice) or <b>stripped</b> it (hard, rippled, rock showing). Storms like 8-9 November are the best moments.",
-        "Evaluation code: compare B0 and M1 against those labels, splitting by date and holding out whole regions as the specification requires.",
-        "Teaching and quiz sessions for each module, on request.",
+        "Review the 165 MIN label candidates in the app (Input > Review labels), and add field observations with the app form: one line per notable slope saying whether wind <b>added</b> snow (pillowy, slab, fresh cornice) or <b>stripped</b> it (hard, rippled, rock showing).",
+        "Decide how MIN labels reach the scoring harness (score summit grids, or a larger link distance for MIN reports).",
+        "Run the daily script on a schedule (Windows now, or the Mini PC later).",
+        "Teaching and quiz sessions for each phase, on request; tag v1.0.0 after review.",
     ]),
     P("Prototype 1", "h2"),
     *bullets([
@@ -314,7 +355,7 @@ story += [
       "project's own exploratory output."),
     P("What is needed from McKinley", "h1"),
     *bullets([
-        "Field observations with a wind-effect label. This is the only real blocker.",
+        "Reviewed labels (MIN candidates or own field observations). This is the only real blocker for the research answer.",
         "Say \"teach me Module X\" whenever a learning session is wanted.",
     ]),
     Spacer(1, 10),

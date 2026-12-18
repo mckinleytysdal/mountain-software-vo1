@@ -12,7 +12,17 @@ v1 work is tracked in [`tasks/backlog.md`](../tasks/backlog.md); v1 done checks 
 | 2 Aggregation (P2-01 to P2-03) | Done | `uv run pytest -q` (261 passed, 3 skipped); live on the Windows PC: `mountain avcan forecasts` (3 peaks mapped), `mountain avcan min` (161 reports Dec 2025 to Feb 2026), `mountain stations collect` (3 stations), each rerun adds no rows |
 | 3 Input (P3-01 to P3-04) | Done | `uv run pytest -q` (335 passed, 3 skipped); forms checked in the app; `mountain labels propose` live: 165 candidates from 93 MIN reports |
 | 4 Interpretation (P4-01 to P4-04) | Done | `uv run pytest -q`; `mountain conditions summary/brief/compare` and `mountain evaluate` run live (not enough labels yet: 0) |
-| 5 | Not started | |
+| 5 App and release (P5-01 to P5-03) | Done | `uv run pytest -q`; every page loaded by AppTest on an empty and a fixture database; Peak page and map checked in the browser; README links test; overview PDF rebuilt |
+
+## v1 done checks (SPEC.md section 6), 2026-12-18
+
+| Check | Status | How checked |
+|---|---|---|
+| Every task in Phases 1 to 5 done or moved to an upgrade | Passed: 16 of 16 done | `tasks/backlog.md` |
+| `uv sync --locked --group app` and `uv run pytest -q` pass on a clean checkout and in CI | Clean checkout: passed. CI: not yet checked | fresh `git clone` of the P5-03 branch into a temporary folder on Windows, then both commands. CI runs on pull requests and `main`; the v1 branches are not pushed yet |
+| The app shows every v1 peak with a conditions summary, a brief, exposure results and the official forecast link | Partly | Peak page for all three peaks (AppTest and browser): summary, brief and forecast link shown. Exposure results only for North Victoria: summit-grid points are not scored, and the three third-party tracks are not on this PC |
+| The scoring harness runs and reports a result or "not enough labels", with the label count | Passed: "not enough labels (0)" | `uv run mountain evaluate`, note in `docs/research-log/2026-12-18-b0-vs-m1.md` |
+| Each phase has a learning-log entry (teach-after) | Not yet | `docs/learning-log/` has only its README; entries are written when McKinley asks for each session |
 
 `mountain daily` now runs all four collectors. It is still not scheduled (`docs/minipc-setup.md`).
 

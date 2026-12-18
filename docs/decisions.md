@@ -652,3 +652,22 @@ lists every count. First live run (2026-12-18): not enough labels (0); 77 drafts
 Finding: the 37 MIN candidates within 2 km of a scored point are all more than 300 m from a
 route point (nearest 691 m) and summit grids have no B0/M1 run, so accepted MIN labels would
 all be unusable today. Not changed silently; listed in the backlog for McKinley's choice.
+
+## Phase 5: App v1 (2026-12-18)
+
+**D70. Multipage app (P5-01).** The single file became `app/Home.py` plus six pages in
+`app/pages/` (Overview, Peak, Input, Research, Data health, Decisions) and `app/common.py`.
+The existing page functions moved unchanged (extracted with `ast`, so nothing was retyped); the
+SQL they held moved into `viewer.data` (`peak_ids`, `route_ids`, `region_ids`, `peaks_table`,
+`is_empty`, `research_notes`) and `conditions.summary.hourly`, and a test fails if a page
+holds SQL. The chosen database lives in `st.session_state["db"]`, a plain key, because
+Streamlit drops widget state when the page changes. Peak page: data-age banner, official
+forecast link, the P4-02 brief with its evidence, 72 h ridge-top wind (with the transport
+threshold line) and hourly snowfall charts, the B0/M1 agreement points, the raw summary, and
+the old route explorer for the peak's routes. Input page: four tabs (field observation,
+trip-report link, label review, add a route). Data health: coverage, sources, stations and the
+run buttons, now also for Avalanche Canada, MIN, stations, label proposal, evaluation and a
+daily dry run. Every page ends with the same footer (wording, Avalanche Canada link, data
+licences). An empty database shows "This database is empty" with the first steps. The old
+entry `app/streamlit_app.py` stays as a three-line shim so the earlier command still works.
+Charts keep the purple-blue ramp (D27); no danger-scale colours.

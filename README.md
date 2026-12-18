@@ -44,7 +44,7 @@ See it all in one place (status, findings with evidence, an explorable storm, ev
 
 ```bash
 uv sync --group app
-uv run streamlit run app/streamlit_app.py
+uv run streamlit run app/Home.py
 ```
 
 Status against the spec: [`docs/status.md`](docs/status.md). Mini PC notes:

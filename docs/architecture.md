@@ -9,7 +9,7 @@ a package, a table or a CLI command.
  SOURCES                    INGEST (CLI)                  STORE (SQLite)              INTERPRET                 SHOW
  GPX tracks ............... mountain routes load ........ routes, route_points ...
  Summit points (manifest) . mountain routes load ........ peak_points (+ peak_point_cells, peak_terrain_features)
- Open-Meteo HRDPS ......... mountain weather cells/ ..... weather_cells,              exposure/ (B0, M1) ...... app/streamlit_app.py
+ Open-Meteo HRDPS ......... mountain weather cells/ ..... weather_cells,              exposure/ (B0, M1) ...... app/Home.py + app/pages/
                             backfill/collect              forecast_snapshots          conditions/ (P4) ........ (Overview, Peak, Input,
  NRCan MRDEM-30 ........... mountain terrain compute .... terrain_features,           evaluation/ (P4) ......... Research, Data health)
                                                           route_point_sx
@@ -39,6 +39,7 @@ is committed.
 | `observations/` | TOML schema, validation, store, nearest route point; `form.py` writes a checked TOML file from the app's "Add an observation" page (P3-01); `report_links.py` records other people's trip reports as link + hand-extracted facts (P3-04) | built |
 | `validation/` | ridge-top stations: model check (`compare`) and routine collection (`collect`, `freshness`; `mountain stations collect`, shown in `mountain status`) | built (P2-03 made it a daily source) |
 | `viewer/` | data queries for the app and the static viewer page | built |
+| `app/` (not a package) | Streamlit app: `Home.py`, `common.py` (database choice kept across pages, page setup, footer), `pages/1_Overview` .. `6_Decisions`; pages read only through `src/` functions; `streamlit_app.py` is a shim to `Home.py` | built (P5-01) |
 | `catalogue/` | summit-point peaks: summit grid (`peaks.py`), manifest peak checks; loaded by `mountain routes load` | built (P1-02) |
 | `health/` | coverage and freshness (`coverage.py`: `mountain status`), source registry and run log (`sources.py`), range checks (`quality.py`) | built (P1-01, P1-03) |
 | `avcan/` | Avalanche Canada: `client.py` (raw bytes saved, injectable fetch), `areas.py` (pure point-in-polygon, peak mapping by summit-grid majority), `forecasts.py` (`mountain avcan forecasts`), `min.py` (`mountain avcan min`: 31-day windows, pages, region boxes + 10 km, wind fields only) | built (P2-01, P2-02) |

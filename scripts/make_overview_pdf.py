@@ -227,7 +227,7 @@ story += [
         ["Piece", "What it does"],
         ["Station check", "Compares model wind and temperature with three Avalanche Canada / Parks Canada stations, each against its own model cell, over 90 days. Only summary statistics are published (data terms)."],
         ["Status web page", "Private page with the checklist, each finding with its evidence, a clickable North Victoria storm explaining every point's score, routes, and all 47 decisions."],
-        ["Local app", "Streamlit app (uv run streamlit run app/streamlit_app.py): live views, route explorer with adjustable settings, and buttons that run each pipeline step."],
+        ["Local app", "Streamlit app (uv run streamlit run app/Home.py): pages Overview, Peak, Input, Research, Data health and Decisions; conditions brief per peak, forms for observations and routes, label review, and buttons that run each pipeline step."],
         ["Documentation", "Decision log (D1-D47 with reasons), weather-data notes, station results, literature sources, research log, status against the spec."],
         ["Quality", "142 tests; GitHub continuous integration; an independent code review found two look-ahead bugs, both fixed with regression tests."],
     ], [1.4 * inch, 5.6 * inch]),

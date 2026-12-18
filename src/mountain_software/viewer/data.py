@@ -257,3 +257,37 @@ def window_weather(conn: sqlite3.Connection, route_id: str, as_of_utc: str, hour
             "snowfall_cm": round(sum(w.snowfall_cm or 0 for w in wx), 1),
         })
     return out
+
+
+# ------------------------------------------------------------------ app v1 (P5-01): reads used by the pages
+
+
+def peak_ids(conn: sqlite3.Connection) -> list[str]:
+    return [r["peak_id"] for r in _q(conn, "SELECT peak_id FROM peaks ORDER BY peak_id")]
+
+
+def route_ids(conn: sqlite3.Connection, peak_id: str | None = None) -> list[str]:
+    if peak_id:
+        return [r["route_id"] for r in _q(conn, "SELECT route_id FROM routes WHERE peak_id = ? ORDER BY route_id", (peak_id,))]
+    return [r["route_id"] for r in _q(conn, "SELECT route_id FROM routes ORDER BY route_id")]
+
+
+def region_ids(conn: sqlite3.Connection) -> list[str]:
+    return [r["region_id"] for r in _q(conn, "SELECT region_id FROM regions ORDER BY region_id")]
+
+
+def peaks_table(conn: sqlite3.Connection) -> list[dict]:
+    return _q(conn, """SELECT p.peak_id, p.name, p.region_id, p.published_elev_m,
+                              (SELECT COUNT(*) FROM routes r WHERE r.peak_id = p.peak_id) AS routes,
+                              (SELECT COUNT(*) FROM peak_points x WHERE x.peak_id = p.peak_id) AS grid_points
+                       FROM peaks p ORDER BY p.region_id, p.peak_id""")
+
+
+def is_empty(conn: sqlite3.Connection) -> bool:
+    """True when nothing is loaded yet (no peaks and no routes)."""
+    return not peak_ids(conn) and not route_ids(conn)
+
+
+def research_notes(folder: Path = ROOT / "docs/research-log") -> list[Path]:
+    """Research-log notes, newest first."""
+    return sorted(folder.glob("*.md"), reverse=True) if folder.exists() else []

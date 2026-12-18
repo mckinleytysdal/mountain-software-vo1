@@ -1,0 +1,138 @@
+"""Peak page (P5-01)."""
+
+from __future__ import annotations
+
+import sys
+from datetime import UTC, datetime, timedelta
+from pathlib import Path
+
+import altair as alt
+import pandas as pd
+import streamlit as st
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from common import AVCAN, LABEL, RAMP, ROOT, footer, setup_page  # noqa: E402
+
+from mountain_software.exposure import index as ex  # noqa: E402
+from mountain_software.viewer import data as vd  # noqa: E402
+
+conn, db_path = setup_page("Peak")
+
+def route_detail(conn, routes: list[str]) -> None:
+    st.subheader("Score a route for any window")
+    if not routes:
+        st.info("No routes loaded yet.")
+        return
+    c1, c2, c3 = st.columns(3)
+    route = c1.selectbox("Route", routes, index=routes.index("north_victoria") if "north_victoria" in routes else 0)
+    day = c2.date_input("Window ends (UTC date)", value=datetime(2026, 11, 9).date())
+    hour = c3.number_input("at UTC hour", 0, 23, 18)
+    with st.expander("Settings (each one is recorded with the result)"):
+        a, b, c = st.columns(3)
+        wind = a.selectbox("Wind that drives transport", ["blend", "700hPa", "hybrid", "10m"])
+        thr = b.slider("Transport threshold (km/h)", 10, 50, 25)
+        dmax = c.selectbox("Upwind search distance (m)", [300.0, 100.0])
+    as_of = datetime(day.year, day.month, day.day, int(hour), tzinfo=UTC)
+    try:
+        res = ex.route_exposure(conn, route, as_of, ex.ExposureParams(wind_level=wind, transport_threshold_kmh=thr, sx_dmax_m=dmax))
+    except ValueError as exc:
+        st.warning(f"Cannot score this route yet: {exc}")
+        return
+    ranks = ex.relative_rank([p.m1_net for p in res.points])
+    pts = pd.DataFrame(vd.exposure_points(conn, route, "none"))
+    pts["index"] = ranks
+    pts["loading"] = [p.m1_loading for p in res.points]
+    pts["scour"] = [p.m1_scour for p in res.points]
+    pts["b0_leeward_fraction"] = [p.b0_leeward_fraction for p in res.points]
+    st.caption(vd.window_caption(res.data_age_hours, res.stitched_fraction, max((p.hours_used for p in res.points), default=0)))
+    if pts["index"].isna().all():
+        st.warning("No result for this window: no hour had wind above the threshold with snow available, so points cannot be ranked.")
+    wx = pd.DataFrame(vd.window_weather(conn, route, as_of.strftime("%Y-%m-%dT%H:%M:%SZ")))
+    if not wx.empty:
+        st.subheader("What the model said in the window")
+        st.dataframe(wx, hide_index=True)
+    left, right = st.columns([3, 2])
+    scale = alt.Scale(domain=[0, 1], range=RAMP)
+    base = alt.Chart(pts).encode(
+        x=alt.X("lon:Q", scale=alt.Scale(zero=False), title=None), y=alt.Y("lat:Q", scale=alt.Scale(zero=False), title=None),
+        tooltip=["km", "elev_m", "landform_class", "aspect", "slope", "index", "loading", "scour", "b0_leeward_fraction"],
+    )
+    left.altair_chart(base.mark_circle(size=90, stroke="#17212b", strokeWidth=0.5).encode(color=alt.Color("index:Q", scale=scale, title=LABEL)), width="stretch")
+    right.altair_chart(
+        alt.Chart(pts).mark_bar().encode(x="km:Q", y=alt.Y("index:Q", title=LABEL), color=alt.Color("index:Q", scale=scale, legend=None)),
+        width="stretch",
+    )
+    st.subheader("Why each point got its score")
+    st.write("Score = sum over the window of (wind above threshold, to the 4th power) × (snow available) × (shelter from the terrain upwind), then ranked within the route. Loading comes from sheltered hours, scour from exposed hours.")
+    st.dataframe(pts[["km", "elev_m", "landform_class", "aspect", "slope", "loading", "scour", "index", "b0_leeward_fraction"]].round(2), hide_index=True)
+    if st.button("Save this result to the database"):
+        n = ex.store_exposure(conn, res)
+        st.success(f"Saved {n} rows (B0 and M1) for {as_of:%Y-%m-%d %H:%M} UTC.")
+
+
+def peak_page(conn) -> None:
+    from mountain_software.conditions.brief import render_brief
+    from mountain_software.conditions.summary import hourly, summarise
+
+    st.header("Peak")
+    peaks = vd.peak_ids(conn)
+    if not peaks:
+        from common import empty_guidance
+
+        empty_guidance()
+        return
+    c1, c2, c3 = st.columns(3)
+    peak = c1.selectbox("Peak", peaks, index=peaks.index("victoria_north") if "victoria_north" in peaks else 0, key="pk_peak")
+    day = c2.date_input("As of (UTC date)", value=datetime.now(UTC).date(), key="pk_day")
+    hour = c3.number_input("UTC hour", 0, 23, datetime.now(UTC).hour, key="pk_hour")
+    as_of = datetime(day.year, day.month, day.day, int(hour), tzinfo=UTC)
+    s = summarise(conn, peak, as_of)
+    if s.wind_hours == 0 and not s.snowfall_cm:
+        st.warning("No model weather known for this peak at this time. Data health > Collect newest model run fetches it.")
+    elif s.data_age_hours is None:
+        st.warning("Data age unknown: only stitched archive weather (issue time unknown) was available at this time.")
+    elif s.data_age_hours > 36:
+        st.warning(f"Old data: the newest model run used is {s.data_age_hours:.0f} h old.")
+    else:
+        st.success(f"Newest model run used: {s.newest_run_utc} ({s.data_age_hours:.0f} h old).")
+    f = s.official_forecast or {}
+    if f.get("issued_utc"):
+        st.markdown(f"**Official forecast:** [{f['area_title']}]({f['url']}), issued {f['issued_utc']} by {f['owner']}"
+                    + ("" if f["valid_at_as_of"] else " (expired at this time)"))
+    else:
+        st.markdown(f"**Official forecast:** none stored for this time. See [{AVCAN}]({AVCAN}).")
+    st.subheader("Conditions brief")
+    st.markdown(render_brief(s).markdown)
+    st.subheader("Last 72 h at the peak's model cell")
+    hrs = pd.DataFrame(hourly(conn, peak, as_of))
+    if hrs.empty:
+        st.info("No weather known for this peak at this time.")
+    else:
+        hrs["valid_utc"] = pd.to_datetime(hrs["valid_utc"])
+        wind = alt.Chart(hrs).mark_line(color=RAMP[1]).encode(
+            x=alt.X("valid_utc:T", title="UTC"), y=alt.Y("wind_700_kmh:Q", title="ridge-top (700 hPa) wind, km/h"),
+            tooltip=["valid_utc:T", "wind_700_kmh:Q", "wind_from_deg:Q", "product:N", "issue_utc:N"])
+        rule = alt.Chart(pd.DataFrame({"y": [s.transport_threshold_kmh]})).mark_rule(strokeDash=[4, 4], color="#7d8590").encode(y="y:Q")
+        snow = alt.Chart(hrs).mark_bar(color="#6f8fbf").encode(
+            x=alt.X("valid_utc:T", title="UTC"), y=alt.Y("snowfall_cm:Q", title="model snowfall per hour, cm"),
+            tooltip=["valid_utc:T", "snowfall_cm:Q", "summit_temp_c:Q"])
+        st.altair_chart(wind + rule, width="stretch")
+        st.caption(f"Dashed line: {s.transport_threshold_kmh:.0f} km/h, the wind above which snow starts to move (M1 setting).")
+        st.altair_chart(snow, width="stretch")
+    st.subheader("Exposure points where B0 and M1 agree")
+    if s.top_points:
+        st.caption(f"Stored run {s.exposure_run['route_id']} as of {s.exposure_run['as_of_utc']}; {LABEL}, rank 0..1 within the route.")
+        st.dataframe(pd.DataFrame(s.top_points), hide_index=True)
+    else:
+        st.info("No stored exposure run for this peak's routes ending by this time. Score one below and save it.")
+    with st.expander(f"Summary and its {len(s.caveats)} caveats (raw)"):
+        st.json(s.as_dict())
+    routes = vd.route_ids(conn, peak)
+    if routes:
+        route_detail(conn, routes)
+
+
+peak_page(conn)
+
+
+footer()

@@ -111,5 +111,5 @@ Only build what the current task needs. v1 scope is in `SPEC.md` section 5; anyt
 uv sync --group app                 # install, including the app
 uv run pytest -q                    # full test suite (no network)
 uv run mountain --help              # pipeline CLI
-uv run streamlit run app/streamlit_app.py
+uv run streamlit run app/Home.py
 ```

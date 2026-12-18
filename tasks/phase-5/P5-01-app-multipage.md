@@ -20,11 +20,11 @@ Restructure the single-file app into a clear multipage app: Overview, Peak, Inpu
 
 ## Acceptance criteria
 
-- [ ] `uv run streamlit run app/Home.py` starts with an empty database and shows guidance, not a traceback.
-- [ ] App tests (Streamlit AppTest) load every page with a fixture database.
-- [ ] Wording test covers `app/`.
-- [ ] `uv run pytest -q` passes; `tests/test_wording.py` passes.
-- [ ] Decisions recorded in `docs/decisions.md`; `docs/architecture.md` updated if a table, package or command was added.
+- [x] `uv run streamlit run app/Home.py` starts with an empty database and shows guidance, not a traceback.
+- [x] App tests (Streamlit AppTest) load every page with a fixture database.
+- [x] Wording test covers `app/`.
+- [x] `uv run pytest -q` passes; `tests/test_wording.py` passes.
+- [x] Decisions recorded in `docs/decisions.md`; `docs/architecture.md` updated if a table, package or command was added.
 
 ## Verify
 

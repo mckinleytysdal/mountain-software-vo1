@@ -1,61 +1,37 @@
-"""Smoke test for the local Streamlit app (skipped when streamlit is not installed)."""
+"""The multipage Streamlit app (P5-01), driven with Streamlit's AppTest. Skipped when streamlit is not installed."""
 
+import json
 from pathlib import Path
 
 import pytest
 
 st_testing = pytest.importorskip("streamlit.testing.v1")
-APP = str(Path(__file__).resolve().parents[1] / "app/streamlit_app.py")
+ROOT = Path(__file__).resolve().parents[1]
+HOME = str(ROOT / "app/Home.py")
+PAGES = ["1_Overview.py", "2_Peak.py", "3_Input.py", "4_Research.py", "5_Data_health.py", "6_Decisions.py"]
 
 
-def _app(db_path):
-    at = st_testing.AppTest.from_file(APP, default_timeout=60)
-    at.session_state["db_path"] = str(db_path)
+def _app(db_path, page=None, **state):
+    at = st_testing.AppTest.from_file(HOME, default_timeout=90)
+    at.session_state["db"] = str(db_path)
+    for k, v in state.items():
+        at.session_state[k] = v
+    at.run()
+    assert not at.exception, at.exception
+    if page:
+        at.switch_page(f"pages/{page}").run()
     return at
 
 
-def test_every_page_renders_on_an_empty_database(tmp_path):
-    at = _app(tmp_path / "empty.sqlite").run()
-    assert not at.exception
-    for page in ["What I think and why", "Explore a route", "Every decision", "Run pipeline"]:
-        at.sidebar.radio[0].set_value(page).run()
-        assert not at.exception, page
-
-
-def test_observation_form_saves_and_refuses(tmp_path):
-    from mountain_software import db
-    from mountain_software.routes import DEFAULT_MANIFEST, load_all
-
-    db_path = tmp_path / "m.sqlite"
-    load_all(db.connect(db_path), DEFAULT_MANIFEST)
-    at = _app(db_path)
-    at.session_state["obs_folder"] = str(tmp_path / "own")
-    at.run()
-    at.sidebar.radio[0].set_value("Add an observation").run()
-    assert not at.exception
-    # No sentence: refused in plain words, nothing written.
-    at.button[0].click().run()
-    assert any("Not saved: missing required field 'sentence'" in e.value for e in at.error)
-    assert not (tmp_path / "own").exists()
-    at.text_area(key="f_sentence").set_value("Fresh cornices on the east side of the ridge.")
-    at.radio(key="f_wind_effect").set_value("loaded")
-    at.selectbox(key="f_peak").set_value("victoria_north")
-    at.button[0].click().run()
-    assert not at.exception and not at.error
-    (path,) = list((tmp_path / "own").iterdir())
-    row = db.connect(db_path).execute("SELECT obs_key, wind_effect, peak_id FROM observations").fetchone()
-    assert tuple(row) == (path.stem, "loaded", "victoria_north")
-
-
-def test_label_review_page_accepts_and_promotes(tmp_path):
-    import json
-
+@pytest.fixture
+def fixture_db(tmp_path):
+    """Real peaks and the cleared North Victoria route, plus one made-up MIN report with a candidate."""
     from mountain_software import db
     from mountain_software.labels import candidates as lc
     from mountain_software.routes import DEFAULT_MANIFEST, load_all
 
-    db_path = tmp_path / "m.sqlite"
-    conn = db.connect(db_path)
+    path = tmp_path / "m.sqlite"
+    conn = db.connect(path)
     load_all(conn, DEFAULT_MANIFEST)
     raw = tmp_path / "s.json"
     raw.write_text(json.dumps({"observations": {"quick": {"comment": "Wind slab on the east side."}}}), encoding="utf-8")
@@ -64,55 +40,106 @@ def test_label_review_page_accepts_and_promotes(tmp_path):
                     'someone', 'quick', '{}', 0, ?, '2026-12-18T00:00:00Z', 't')""", (str(raw),))
     conn.commit()
     lc.propose(conn)
-    at = _app(db_path).run()
-    at.sidebar.radio[0].set_value("Review labels").run()
+    return path
+
+
+@pytest.mark.parametrize("page", [None, *PAGES])
+def test_every_page_on_an_empty_database_shows_guidance_not_a_traceback(tmp_path, page):
+    at = _app(tmp_path / "empty.sqlite", page)
     assert not at.exception
-    assert any("Wind slab on the east side" in m.value for m in at.markdown)
-    next(b for b in at.button if b.label == "Accept").click().run()
+    if page in (None, "1_Overview.py", "2_Peak.py"):
+        assert any("This database is empty" in i.value for i in at.info)
+
+
+@pytest.mark.parametrize("page", [None, *PAGES])
+def test_every_page_with_a_fixture_database(fixture_db, page):
+    at = _app(fixture_db, page)
     assert not at.exception
-    assert any("Nothing left to review" in m.value for m in at.success)
-    assert db.connect(db_path).execute("SELECT wind_effect FROM observations WHERE obs_key = 'min-a'").fetchone()[0] == "loaded"
+    text = " ".join(c.value for c in at.caption)
+    assert "not a hazard rating" in text and "avalanche.ca/forecasts" in text  # footer on every page
 
 
-def test_label_review_page_on_empty_database(tmp_path):
-    at = _app(tmp_path / "empty.sqlite").run()
-    at.sidebar.radio[0].set_value("Review labels").run()
-    assert not at.exception
+def test_peak_page_shows_brief_and_official_link(fixture_db):
+    at = _app(fixture_db, "2_Peak.py")
+    md = " ".join(m.value for m in at.markdown)
+    assert "Conditions brief: victoria_north" in md
+    assert "Official forecast:" in md and "avalanche.ca/forecasts" in md
 
 
-def test_add_route_page_renders(tmp_path):
-    # File upload widgets cannot be driven by AppTest; the upload logic is tested in test_route_upload.py.
+def test_database_choice_survives_page_changes(fixture_db):
+    at = _app(fixture_db, "2_Peak.py")
+    at.switch_page("pages/6_Decisions.py").run()
+    assert at.session_state["db"] == str(fixture_db) and not at.exception
+
+
+def test_observation_form_saves_and_refuses(fixture_db, tmp_path):
     from mountain_software import db
-    from mountain_software.routes import DEFAULT_MANIFEST, load_all
 
-    db_path = tmp_path / "m.sqlite"
-    load_all(db.connect(db_path), DEFAULT_MANIFEST)
-    at = _app(db_path).run()
-    at.sidebar.radio[0].set_value("Add a route").run()
-    assert not at.exception
-    at.button[0].click().run()
-    assert any("choose a GPX file" in e.value for e in at.error)
+    at = _app(fixture_db, "3_Input.py", obs_folder=str(tmp_path / "own"))
+    save = lambda: next(b for b in at.button if b.label == "Check and save")  # noqa: E731
+    save().click().run()
+    assert any("Not saved: missing required field 'sentence'" in e.value for e in at.error)
+    assert not (tmp_path / "own").exists()
+    at.text_area(key="f_sentence").set_value("Fresh cornices on the east side of the ridge.")
+    at.radio(key="f_wind_effect").set_value("loaded")
+    at.selectbox(key="f_peak").set_value("victoria_north")
+    save().click().run()
+    assert not at.exception and not at.error
+    (path,) = list((tmp_path / "own").iterdir())
+    row = db.connect(fixture_db).execute("SELECT obs_key, wind_effect, peak_id FROM observations").fetchone()
+    assert tuple(row) == (path.stem, "loaded", "victoria_north")
 
 
-def test_report_link_form_refuses_missing_url_and_saves(tmp_path):
+def test_report_link_form_refuses_missing_url_and_saves(fixture_db, tmp_path):
     from mountain_software import db
-    from mountain_software.routes import DEFAULT_MANIFEST, load_all
 
-    db_path = tmp_path / "m.sqlite"
-    load_all(db.connect(db_path), DEFAULT_MANIFEST)
-    at = _app(db_path)
-    at.session_state["report_folder"] = str(tmp_path / "reports")
-    at.session_state["obs_folder"] = str(tmp_path / "own")
-    at.run()
-    at.sidebar.radio[0].set_value("Add an observation").run()
-    save = next(b for b in at.button if b.label == "Check and save the link")
-    save.click().run()
+    at = _app(fixture_db, "3_Input.py", report_folder=str(tmp_path / "reports"))
+    save = lambda: next(b for b in at.button if b.label == "Check and save the link")  # noqa: E731
+    save().click().run()
     assert any("needs its link" in e.value for e in at.error)
     at.text_input(key="l_url").set_value("https://example.org/report")
     at.text_input(key="l_author").set_value("A. Climber")
     at.text_area(key="l_summary").set_value("East side loaded above the col.")
     at.selectbox(key="l_effect").set_value("loaded")
-    next(b for b in at.button if b.label == "Check and save the link").click().run()
+    save().click().run()
     assert not at.exception and any("Saved and loaded: report-" in m.value for m in at.success)
-    row = db.connect(db_path).execute("SELECT source_type, wind_effect, confidence FROM observations").fetchone()
+    row = db.connect(fixture_db).execute("SELECT source_type, wind_effect, confidence FROM observations").fetchone()
     assert tuple(row) == ("other_report", "loaded", "low")
+
+
+def test_label_review_accepts_and_promotes(fixture_db):
+    from mountain_software import db
+
+    at = _app(fixture_db, "3_Input.py")
+    assert any("Wind slab on the east side" in m.value for m in at.markdown)
+    next(b for b in at.button if b.label == "Accept").click().run()
+    assert not at.exception
+    assert any("Nothing left to review" in m.value for m in at.success)
+    assert db.connect(fixture_db).execute("SELECT wind_effect FROM observations WHERE obs_key = 'min-a'").fetchone()[0] == "loaded"
+
+
+def test_add_route_needs_a_file(fixture_db):
+    # File upload widgets cannot be driven by AppTest; the upload logic is tested in test_route_upload.py.
+    at = _app(fixture_db, "3_Input.py")
+    next(b for b in at.button if b.label == "Check and add").click().run()
+    assert any("choose a GPX file" in e.value for e in at.error)
+
+
+def test_data_health_keeps_the_run_buttons(fixture_db):
+    at = _app(fixture_db, "5_Data_health.py")
+    labels = {b.label for b in at.button}
+    assert {"Load routes", "Weather cells", "Avalanche Canada forecasts", "Ridge-top stations", "Evaluate B0 vs M1",
+            "Run tests"} <= labels
+
+
+def test_pages_hold_no_sql():
+    for path in [ROOT / "app/Home.py", ROOT / "app/common.py", *(ROOT / "app/pages").glob("*.py")]:
+        text = path.read_text(encoding="utf-8")
+        assert "conn.execute(" not in text and "SELECT " not in text, path.name
+
+
+def test_old_entry_point_still_runs(tmp_path):
+    at = st_testing.AppTest.from_file(str(ROOT / "app/streamlit_app.py"), default_timeout=60)
+    at.session_state["db"] = str(tmp_path / "e.sqlite")
+    at.run()
+    assert not at.exception and any("This database is empty" in i.value for i in at.info)

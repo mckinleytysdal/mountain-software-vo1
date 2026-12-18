@@ -254,6 +254,21 @@ def summarise(conn: sqlite3.Connection, peak_id: str, as_of: datetime, params: E
     return s
 
 
+def hourly(conn: sqlite3.Connection, peak_id: str, as_of: datetime, hours: int = WIND_WINDOW_HOURS,
+           params: ExposureParams | None = None) -> list[dict]:
+    """The hours behind the summary, for a chart: ridge-top wind, snowfall and summit temperature, known by ``as_of``."""
+    p = params or ExposureParams()
+    as_of = as_of.astimezone(UTC)
+    cell, z_cell, z_summit, _ = _peak_cell(conn, peak_id, p.model)
+    if cell is None:
+        return []
+    wx = best_available_weather(conn, cell, as_of - timedelta(hours=hours), as_of, as_of, True,
+                                p.publication_lag_hours, "700hPa")
+    return [{"valid_utc": w.valid_time.strftime(FMT), "wind_700_kmh": w.wind_speed_kmh, "wind_from_deg": w.wind_from_deg,
+             "snowfall_cm": w.snowfall_cm, "summit_temp_c": summit_temperature(w, z_cell, z_summit),
+             "product": w.product, "issue_utc": w.issue_time.strftime(FMT) if w.issue_time else None} for w in wx]
+
+
 def render(s: ConditionsSummary) -> str:
     """Terminal text."""
     def v(x, unit=""):

@@ -20,7 +20,7 @@ Status values: `todo`, `doing`, `blocked` (say why), `done`.
 
 | ID | Task | Size | Depends on | Status | Brief |
 |---|---|---|---|---|---|
-| P2-01 | Avalanche Canada forecasts and areas | L | P1-03 | todo | [brief](phase-2/P2-01-avcan-forecasts.md) |
+| P2-01 | Avalanche Canada forecasts and areas | L | P1-03 | done | [brief](phase-2/P2-01-avcan-forecasts.md) |
 | P2-02 | MIN report ingestion | L | P2-01 | todo | [brief](phase-2/P2-02-min-ingestion.md) |
 | P2-03 | Ridge-top stations as a regular source | S | P1-03 | todo | [brief](phase-2/P2-03-stations-as-source.md) |
 
@@ -54,7 +54,7 @@ Status values: `todo`, `doing`, `blocked` (say why), `done`.
 
 - P1-02: which extra peaks (up to 2 per region). Feature built; adding a peak is a manifest entry (see `docs/needs-from-mckinley.md` item 7).
 - P1-04: turn the daily schedule on now (Windows) or wait for the Mini PC.
-- P2-01 / P2-02: run `scripts/capture_avcan_fixtures.py` on the Windows PC (the API is blocked from cloud sessions).
+- P2-02: MIN fixtures must be captured on the Windows PC (the API is blocked from cloud sessions). Forecast fixtures for P2-01 are done.
 - P3-01: commit own observation files publicly, or keep them local.
 - Field season: enter observations with `wind_effect`; the scoring harness needs at least 10 reviewed labels.
 
@@ -62,4 +62,23 @@ Status values: `todo`, `doing`, `blocked` (say why), `done`.
 
 Agents add ideas here instead of building them. McKinley moves them into a phase or the upgrade timeline in `docs/roadmap.md`.
 
-- (empty)
+McKinley's direction, 2026-12-17 (needs a short grill before any of it is designed):
+
+- **Evidence that ages (time decay).** The database keeps every observation, MIN report,
+  forecast and weather run; their weight in a conditions summary or brief fades with age
+  (for example a half-life per source type), and the age is always shown. Fits P4-01/P4-02 as
+  a method upgrade; the decay rule and half-lives need a decision.
+- **Very clear charts.** Applies to every P4 and P5 chart: plain titles, units, data age,
+  no danger-scale colours.
+- **Topo map.** Route points, summit grids and observations on a topographic base map
+  (contours or hillshade), coloured by relative exposure. P5-02 covers a terrain map; a
+  real topo base layer (which tiles, which licence) needs a decision.
+- **Reasoning page for the average onlooker.** A plain-language "how we got this" page per
+  peak and time: each step, the evidence behind it, data age, uncertainty, and links to the
+  data sources, the code (GitHub) and the decision log. Extends P4-02 (brief, each sentence
+  points to evidence) and the P5-01 Research page.
+- **"AI thoughts".** v1 has no LLM calls (SPEC section 2). In v1 the reasoning shown is the
+  rule and template trail; an LLM-written explanation is an upgrade (roadmap), and must stay
+  labelled as model text, never as a verified observation.
+- **Platform.** Web first (works on iPhone in Safari); a Windows app wrapper or iPhone app
+  later. Decide at P5 (grill first).

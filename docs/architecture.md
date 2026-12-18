@@ -30,7 +30,7 @@ is committed.
 |---|---|---|
 | `cli.py` | `mountain` command (argparse sub-commands) | built |
 | `daily.py` | `mountain daily`: every collector once, in order, each guarded, one `source_runs` row per step; `scripts/daily.ps1` wraps it for Task Scheduler (not scheduled) | built (P1-04) |
-| `db.py` | connection, numbered `MIGRATIONS` (10 so far) | built |
+| `db.py` | connection, numbered `MIGRATIONS` (11 so far) | built |
 | `gpx.py`, `geo.py`, `sampling.py`, `routes.py` | GPX parse, thin, 250 m route points, manifest load | built (Module 1) |
 | `weather/` | Open-Meteo client, cell discovery, collector, backfill | built (Module 2) |
 | `terrain/` | DEM window read, slope/aspect/curvature/TPI/Sx, landform map | built (Module 3) |
@@ -40,15 +40,15 @@ is committed.
 | `viewer/` | data queries for the app and the static viewer page | built |
 | `catalogue/` | summit-point peaks: summit grid (`peaks.py`), manifest peak checks; loaded by `mountain routes load` | built (P1-02) |
 | `health/` | coverage and freshness (`coverage.py`: `mountain status`), source registry and run log (`sources.py`), range checks (`quality.py`) | built (P1-01, P1-03) |
-| `avcan/` | Avalanche Canada forecasts, areas and MIN ingestion | planned (P2-01, P2-02) |
+| `avcan/` | Avalanche Canada: `client.py` (raw bytes saved, injectable fetch), `areas.py` (pure point-in-polygon, peak mapping by summit-grid majority), `forecasts.py` (`mountain avcan forecasts`); MIN planned | forecasts built (P2-01); MIN planned (P2-02) |
 | `labels/` | MIN label-candidate rules, review, promotion to observations | planned (P3-02) |
 | `conditions/` | conditions summary and plain-language brief | planned (P4-01, P4-02) |
 | `evaluation/` | splits, B0 vs M1 scoring, bootstrap, report | planned (P4-03) |
 
 ## Tables
 
-Existing (migrations 1 to 10): `regions`, `peaks` (with summit point since 9), `peak_points`, `peak_point_cells`,
-`peak_terrain_features`, `data_sources`, `source_runs`, `routes`, `route_sources`, `route_points`,
+Existing (migrations 1 to 11): `regions`, `peaks` (with summit point since 9), `peak_points`, `peak_point_cells`,
+`peak_terrain_features`, `data_sources`, `source_runs`, `avcan_areas`, `avcan_forecasts`, `peak_forecast_areas`, `routes`, `route_sources`, `route_points`,
 `weather_cells`, `route_point_cells`, `weather_fetches`, `forecast_snapshots` (with `quality_flag` since 10),
 `dem_sources`, `terrain_features`, `route_point_sx`, `exposure_scores`, `observations`,
 `observation_evidence`, `stations`, `station_obs`, `station_cells`.
@@ -57,9 +57,6 @@ Planned (one migration per task, numbers assigned when built):
 
 | Table | Task | Key columns |
 |---|---|---|
-| `avcan_areas` | P2-01 | area_id, title, season, geometry (GeoJSON text) |
-| `avcan_forecasts` | P2-01 | area_id, date_issued_utc, valid_until_utc, title, url, raw_path |
-| `peak_forecast_areas` | P2-01 | peak_id, area_id, method |
 | `min_submissions` | P2-02 | submission_id, observed_utc, lat, lon, url, obs types, raw_path |
 | `label_candidates` | P3-02 | candidate_id, submission_id, rule_id, proposed wind_effect, evidence quote, review status |
 

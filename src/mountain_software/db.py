@@ -423,6 +423,48 @@ MIGRATIONS: list[str] = [
     -- Values outside physical ranges are kept and flagged, never dropped.
     ALTER TABLE forecast_snapshots ADD COLUMN quality_flag TEXT;
     """,
+    # 11: P2-01, Avalanche Canada forecast areas and forecasts (links and times only)
+    """
+    CREATE TABLE avcan_areas (
+        area_id         TEXT PRIMARY KEY,
+        title           TEXT,
+        centroid_lat    REAL,
+        centroid_lon    REAL,
+        bbox_json       TEXT,
+        geometry_json   TEXT NOT NULL,
+        raw_path        TEXT NOT NULL,
+        fetched_utc     TEXT NOT NULL
+    );
+
+    -- One row per official forecast. Issue and valid times are separate UTC
+    -- fields. Forecast text and danger ratings stay in the raw file only.
+    CREATE TABLE avcan_forecasts (
+        forecast_id       INTEGER PRIMARY KEY,
+        area_id           TEXT NOT NULL,
+        date_issued_utc   TEXT NOT NULL,
+        valid_until_utc   TEXT NOT NULL,
+        product_id        TEXT NOT NULL,
+        timezone          TEXT,
+        title             TEXT NOT NULL,
+        url               TEXT NOT NULL,
+        owner             TEXT,
+        raw_path          TEXT NOT NULL,
+        fetched_utc       TEXT NOT NULL,
+        method_version    TEXT NOT NULL,
+        UNIQUE (area_id, date_issued_utc),
+        CHECK (valid_until_utc > date_issued_utc)
+    );
+
+    CREATE TABLE peak_forecast_areas (
+        peak_id          TEXT PRIMARY KEY REFERENCES peaks(peak_id) ON DELETE CASCADE,
+        area_id          TEXT NOT NULL REFERENCES avcan_areas(area_id),
+        points_inside    INTEGER NOT NULL,
+        points_total     INTEGER NOT NULL,
+        summit_inside    INTEGER NOT NULL CHECK (summit_inside IN (0, 1)),
+        method_version   TEXT NOT NULL,
+        mapped_utc       TEXT NOT NULL
+    );
+    """,
 ]
 
 

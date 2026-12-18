@@ -49,9 +49,10 @@ Only things Claude cannot do or decide alone. Newest at the bottom.
    - Burstall: Mount Joffre, Mount French
    Also check the summit points Claude used for Athabasca (NRCan name point) and Sir Douglas
    (Wikipedia); North Victoria's is the top of your own track.
-8. **Avalanche Canada fixtures** (P2-01, P2-02): the API is blocked from cloud sessions. Once
-   the capture script exists, run `uv run python scripts/capture_avcan_fixtures.py` on the
-   Windows PC and commit the trimmed fixtures it writes.
+8. **Avalanche Canada fixtures** (P2-01, P2-02): the API is blocked from cloud sessions.
+   Forecast fixtures: done 2026-12-18. Claude ran `scripts/capture_avcan_fixtures.py` in a
+   session on the Windows PC and committed the trimmed result (`tests/fixtures/avcan/`). MIN
+   fixtures still to capture in P2-02, the same way.
 9. **Daily schedule** (P1-04): turn it on on the Windows PC now, or wait for the Mini PC.
 10. **Own observation files** (P3-01): commit them publicly or keep them local (default local).
 11. **Labels**: the B0 vs M1 comparison needs at least 10 reviewed `wind_effect` labels, from

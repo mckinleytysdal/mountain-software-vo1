@@ -1,0 +1,53 @@
+[
+ {
+  "product": {
+   "id": "7b97479e-83f3-48de-b5d9-e0ffb178b272_d15dff296f550c29a26e3203191d60ed0a36eeda9361320a324047b0850d77ea",
+   "type": "avalancheforecast",
+   "title": "Bow Valley-Highwood Pass-North 40-Spray - KLakes"
+  },
+  "area": {
+   "id": "d15dff296f550c29a26e3203191d60ed0a36eeda9361320a324047b0850d77ea",
+   "name": "Bow Valley-Highwood Pass-North 40-Spray - KLakes",
+   "bbox": [
+    -115.46851579999998,
+    50.485601247000034,
+    -114.821596538,
+    51.156121400000075
+   ]
+  }
+ },
+ {
+  "product": {
+   "id": "8057bb88-e7f8-423d-8088-b6f8c91e845f_afe9ffd14c0637d10e2530857f8e7a8cba0277f33351d3b31c8f37f4111c6ecf",
+   "type": "avalancheforecast",
+   "title": "Banff-East Side 93N-Field-Kootenay-Lake Louise-Little Yoho-LLSA-Sunshine-West Side 93N"
+  },
+  "area": {
+   "id": "afe9ffd14c0637d10e2530857f8e7a8cba0277f33351d3b31c8f37f4111c6ecf",
+   "name": "Banff-East Side 93N-Field-Kootenay-Lake Louise-Little Yoho-LLSA-Sunshine-West Side 93N",
+   "bbox": [
+    -116.7663372,
+    50.9276064,
+    -115.4056669,
+    51.9350297
+   ]
+  }
+ },
+ {
+  "product": {
+   "id": "6f455ab5-22b0-4dc3-8206-1ca841c2d123_426b4bc4f761f2890921214b32ed3bf9f5de086f39b6f755296daf3a3048587e",
+   "type": "avalancheforecast",
+   "title": "Brazeau-Churchill-Cirrus-Wilson-Fryatt-Icefields-Maligne-Marmot-Miette Lake-Pyramid"
+  },
+  "area": {
+   "id": "426b4bc4f761f2890921214b32ed3bf9f5de086f39b6f755296daf3a3048587e",
+   "name": "Brazeau-Churchill-Cirrus-Wilson-Fryatt-Icefields-Maligne-Marmot-Miette Lake-Pyramid",
+   "bbox": [
+    -118.67323849999997,
+    51.95316742300008,
+    -116.66248008399998,
+    53.04656408800008
+   ]
+  }
+ }
+]

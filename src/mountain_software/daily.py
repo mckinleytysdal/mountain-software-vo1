@@ -69,12 +69,28 @@ def weather_step(fetch: Callable | None = None, raw_dir: Path = Path("data/raw")
     return run
 
 
-def default_steps(fetch: Callable | None = None, raw_dir: Path = Path("data/raw")) -> list[Step]:
+def avcan_step(fetch: Callable | None = None, raw_dir: Path = Path("data/raw/avcan")) -> StepFn:
+    """Store forecast areas and the current official forecasts, and map peaks to areas."""
+
+    def run(conn: sqlite3.Connection, log: RunLog):
+        from .avcan import forecasts
+        from .avcan.client import http_fetch
+
+        forecasts.collect(conn, fetch or http_fetch, raw_dir, report=log.track(forecasts.Report()), log_run=False)
+        return None
+
+    return run
+
+
+def default_steps(
+    fetch: Callable | None = None, raw_dir: Path = Path("data/raw"), avcan_fetch: Callable | None = None
+) -> list[Step]:
     """The round, in order. Later phases replace the ``None`` runs with real collectors."""
     return [
         Step("weather", "open_meteo_hrdps", weather_step(fetch, raw_dir),
              "cell discovery for new points, then the newest HRDPS run for every cell"),
-        Step("avalanche forecasts", "avcan_forecasts", None, "built in task P2-01"),
+        Step("avalanche forecasts", "avcan_forecasts", avcan_step(avcan_fetch, raw_dir / "avcan"),
+             "official forecast areas and current forecasts (links and times only); map peaks to areas"),
         Step("MIN reports", "avcan_min", None, "built in task P2-02"),
         Step("ridge-top stations", "avcan_stations", None, "built in task P2-03"),
     ]

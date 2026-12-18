@@ -23,13 +23,13 @@ Store the current official Avalanche Canada forecast for each peak's forecast ar
 
 ## Acceptance criteria
 
-- [ ] Each of the 4 peaks maps to the forecast area listed in `docs/avalanche-canada-api.md`.
-- [ ] Issue and valid times are stored in UTC as separate fields.
-- [ ] Rerun adds no duplicate rows.
-- [ ] Nothing from Avalanche Canada is committed except the trimmed test fixtures.
-- [ ] Tests use no network.
-- [ ] `uv run pytest -q` passes; `tests/test_wording.py` passes.
-- [ ] Decisions recorded in `docs/decisions.md`; `docs/architecture.md` updated if a table, package or command was added.
+- [x] Each of the 4 peaks maps to the forecast area listed in `docs/avalanche-canada-api.md`.
+- [x] Issue and valid times are stored in UTC as separate fields.
+- [x] Rerun adds no duplicate rows.
+- [x] Nothing from Avalanche Canada is committed except the trimmed test fixtures.
+- [x] Tests use no network.
+- [x] `uv run pytest -q` passes; `tests/test_wording.py` passes.
+- [x] Decisions recorded in `docs/decisions.md`; `docs/architecture.md` updated if a table, package or command was added.
 
 ## Verify
 

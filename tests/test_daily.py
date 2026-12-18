@@ -4,6 +4,7 @@ import re
 from pathlib import Path
 from types import SimpleNamespace
 
+from fake_avcan import FakeAvcan
 from fake_openmeteo import FakeOpenMeteo
 from mountain_software import cli
 from mountain_software import daily as dl
@@ -76,22 +77,24 @@ def test_partial_step_makes_exit_non_zero(conn):
 
 
 def test_weather_step_writes_one_run_row_not_two(loaded, raw_dir):
-    steps = dl.default_steps(fetch=FakeOpenMeteo(), raw_dir=raw_dir)
+    steps = dl.default_steps(fetch=FakeOpenMeteo(), raw_dir=raw_dir)[:1]
     dl.run_daily(loaded, steps, log=lambda s: None)
     assert [r["source_id"] for r in runs(loaded)] == ["open_meteo_hrdps"]
 
 
 def test_unbuilt_steps_are_listed_not_run(conn, tmp_path):
-    steps = dl.default_steps(fetch=FakeOpenMeteo(), raw_dir=tmp_path)
+    steps = dl.default_steps(fetch=FakeOpenMeteo(), raw_dir=tmp_path, avcan_fetch=FakeAvcan())
     assert [s.source_id for s in steps] == ["open_meteo_hrdps", "avcan_forecasts", "avcan_min", "avcan_stations"]
     lines = []
     result = dl.run_daily(conn, steps, log=lines.append)
-    assert [s.status for s in result.steps] == ["ok", "not built", "not built", "not built"]
+    assert [s.status for s in result.steps] == ["ok", "ok", "not built", "not built"]
+    assert (tmp_path / "avcan").is_dir()  # raw AvCan responses go under the daily raw folder
     assert result.exit_code == 0
     assert any("not built yet" in x for x in lines)
     # No cells yet: the weather step is ok with a note, and still logged once.
-    (r,) = runs(conn)
-    assert r["status"] == "ok" and "no weather cells yet" in r["message"]
+    r = runs(conn)[0]
+    assert r["source_id"] == "open_meteo_hrdps" and r["status"] == "ok" and "no weather cells yet" in r["message"]
+    assert [x["source_id"] for x in runs(conn)] == ["open_meteo_hrdps", "avcan_forecasts"]
 
 
 def test_dry_run_lists_steps_and_writes_nothing(tmp_path, capsys):

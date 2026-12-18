@@ -455,3 +455,30 @@ and `tests/test_wording.py` now also covers `app/` and `scripts/`. (4) The app c
 "Exposure index on one peak" as done whatever the database held; it is now done only when a
 route has stored B0 and M1 results, and the route-points item no longer claims real-data checks
 passed.
+
+## Phase 2: Aggregation (2026-12-18)
+
+**D59. Avalanche Canada forecasts are stored as links and times only (P2-01).** `mountain
+avcan forecasts` fetches `/forecasts/en/areas`, `/metadata` and `/products`, saves each body
+byte for byte to `data/raw/avcan/` (git-ignored), and stores per forecast only the area,
+`dateIssued` and `validUntil` as separate UTC fields, time zone, title, link and owner
+(migration 11: `avcan_areas`, `avcan_forecasts` unique on area + issue time,
+`peak_forecast_areas`). Forecast text, highlights, problems and danger ratings stay in the
+raw file: Avalanche Canada's terms do not allow republishing them, and our output is shown
+beside the official forecast, never merged into it. Area titles come from the metadata
+endpoint (the areas GeoJSON has only a hash id). A peak gets the forecast area that holds the
+most points of its 49-point summit grid (method `summit-grid-majority-v1`), with ties going
+to the summit's own area. Why not the summit point alone: Mount Sir Douglas's summit point
+lies about 300 m west of the Kananaskis area, on the BC side of the Continental Divide, where
+no forecast is issued; 14 of its 49 grid points fall inside Kananaskis and none in any other
+area, so it maps to "Bow Valley-Highwood Pass-North 40-Spray - KLakes", the area
+docs/avalanche-canada-api.md recorded from the route centre. The stored row keeps
+`points_inside`, `points_total` and `summit_inside` so that weak matches stay visible.
+Athabasca and Victoria North are 49/49. The brief says "4 peaks"; the manifest has 3
+(French-Haig-Robertson is a route without a peak, and lies in the Sir Douglas area).
+Point-in-polygon is a pure-Python ray-casting test with holes, no new dependency.
+Fixtures: `scripts/capture_avcan_fixtures.py` was run in a Claude session on McKinley's
+Windows PC on 2026-12-18 (cloud sessions are blocked, this one was local); it keeps the 3
+study-area polygons (about 100 KB, not simplified so boundary tests stay real) and their 3
+products stripped to ids, link, owner, times and title. `mountain daily` now runs this as its
+second step.

@@ -1,0 +1,62 @@
+[
+ {
+  "id": "7b97479e-83f3-48de-b5d9-e0ffb178b272_d15dff296f550c29a26e3203191d60ed0a36eeda9361320a324047b0850d77ea",
+  "slug": "7b97479e-83f3-48de-b5d9-e0ffb178b272_d15dff296f550c29a26e3203191d60ed0a36eeda9361320a324047b0850d77ea",
+  "url": "https://avalanche.ca/forecasts/7b97479e-83f3-48de-b5d9-e0ffb178b272_d15dff296f550c29a26e3203191d60ed0a36eeda9361320a324047b0850d77ea",
+  "type": "avalancheforecast",
+  "area": {
+   "id": "d15dff296f550c29a26e3203191d60ed0a36eeda9361320a324047b0850d77ea"
+  },
+  "owner": {
+   "value": "kananaskis",
+   "display": "Kananaskis"
+  },
+  "report": {
+   "id": "7b97479e-83f3-48de-b5d9-e0ffb178b272_d15dff296f550c29a26e3203191d60ed0a36eeda9361320a324047b0850d77ea",
+   "dateIssued": "2026-12-17T22:30:00.000Z",
+   "validUntil": "2026-12-20T23:30:00.000Z",
+   "timezone": "America/Edmonton",
+   "title": "Bow Valley-Highwood Pass-North 40-Spray - KLakes"
+  }
+ },
+ {
+  "id": "8057bb88-e7f8-423d-8088-b6f8c91e845f_afe9ffd14c0637d10e2530857f8e7a8cba0277f33351d3b31c8f37f4111c6ecf",
+  "slug": "8057bb88-e7f8-423d-8088-b6f8c91e845f_afe9ffd14c0637d10e2530857f8e7a8cba0277f33351d3b31c8f37f4111c6ecf",
+  "url": "https://avalanche.ca/forecasts/8057bb88-e7f8-423d-8088-b6f8c91e845f_afe9ffd14c0637d10e2530857f8e7a8cba0277f33351d3b31c8f37f4111c6ecf",
+  "type": "avalancheforecast",
+  "area": {
+   "id": "afe9ffd14c0637d10e2530857f8e7a8cba0277f33351d3b31c8f37f4111c6ecf"
+  },
+  "owner": {
+   "value": "parks-byk",
+   "display": "Parks Canada"
+  },
+  "report": {
+   "id": "8057bb88-e7f8-423d-8088-b6f8c91e845f_afe9ffd14c0637d10e2530857f8e7a8cba0277f33351d3b31c8f37f4111c6ecf",
+   "dateIssued": "2026-12-17T23:00:00Z",
+   "validUntil": "2026-12-18T23:00:00Z",
+   "timezone": "America/Edmonton",
+   "title": "Banff-East Side 93N-Field-Kootenay-Lake Louise-Little Yoho-LLSA-Sunshine-West Side 93N"
+  }
+ },
+ {
+  "id": "6f455ab5-22b0-4dc3-8206-1ca841c2d123_426b4bc4f761f2890921214b32ed3bf9f5de086f39b6f755296daf3a3048587e",
+  "slug": "6f455ab5-22b0-4dc3-8206-1ca841c2d123_426b4bc4f761f2890921214b32ed3bf9f5de086f39b6f755296daf3a3048587e",
+  "url": "https://avalanche.ca/forecasts/6f455ab5-22b0-4dc3-8206-1ca841c2d123_426b4bc4f761f2890921214b32ed3bf9f5de086f39b6f755296daf3a3048587e",
+  "type": "avalancheforecast",
+  "area": {
+   "id": "426b4bc4f761f2890921214b32ed3bf9f5de086f39b6f755296daf3a3048587e"
+  },
+  "owner": {
+   "value": "parks-jasper",
+   "display": "Parks Canada"
+  },
+  "report": {
+   "id": "6f455ab5-22b0-4dc3-8206-1ca841c2d123_426b4bc4f761f2890921214b32ed3bf9f5de086f39b6f755296daf3a3048587e",
+   "dateIssued": "2026-12-17T23:00:00Z",
+   "validUntil": "2026-12-18T23:00:00Z",
+   "timezone": "America/Edmonton",
+   "title": "Brazeau-Churchill-Cirrus-Wilson-Fryatt-Icefields-Maligne-Marmot-Miette Lake-Pyramid"
+  }
+ }
+]

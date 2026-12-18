@@ -189,6 +189,30 @@ def cmd_status(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_avcan_forecasts(args: argparse.Namespace) -> int:
+    from .avcan import forecasts as fc
+    from .avcan.client import http_fetch
+
+    conn = db.connect(args.db)
+    report = fc.collect(conn, http_fetch, Path(args.raw_dir))
+    print(f"== Avalanche Canada forecasts: {report.areas} areas, {report.forecasts} forecasts stored")
+    now = datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
+    mapped = {r["peak_id"]: r for r in conn.execute("SELECT * FROM peak_forecast_areas")}
+    for r in fc.current_for_peaks(conn, now):
+        m = mapped[r["peak_id"]]
+        print(f"   {r['peak_id']:18s} {r['area_title']}")
+        print(f"   {'':18s} summit grid {m['points_inside']}/{m['points_total']} points inside"
+              f"{'' if m['summit_inside'] else ' (summit point itself is outside this area)'}")
+        if r["date_issued_utc"]:
+            print(f"   {'':18s} issued {r['date_issued_utc']}, valid until {r['valid_until_utc']}"
+                  f"{'' if r['still_valid'] else ' (expired)'} by {r['owner']}")
+            print(f"   {'':18s} {r['url']}")
+    for note in report.notes:
+        print(f"   note: {note}")
+    print("   These are Avalanche Canada's forecasts: read them there. Forecast text and ratings are not copied.")
+    return 0
+
+
 def cmd_daily(args: argparse.Namespace) -> int:
     from .daily import default_steps, describe, run_daily
 
@@ -274,6 +298,11 @@ def build_parser() -> argparse.ArgumentParser:
     status = sub.add_parser("status", help="data coverage and freshness per route")
     status.add_argument("--json", action="store_true", help="print one JSON object per route")
     status.set_defaults(func=cmd_status)
+
+    avcan = sub.add_parser("avcan", help="Avalanche Canada official forecasts").add_subparsers(dest="action", required=True)
+    af = avcan.add_parser("forecasts", help="fetch forecast areas and current forecasts; map peaks to areas")
+    af.add_argument("--raw-dir", default="data/raw/avcan")
+    af.set_defaults(func=cmd_avcan_forecasts)
 
     daily = sub.add_parser("daily", help="run every collector once, each guarded (for a scheduler; nothing is scheduled)")
     daily.add_argument("--dry-run", action="store_true", help="print the steps without running them")

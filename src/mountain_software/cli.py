@@ -288,6 +288,25 @@ def cmd_labels_promote(args: argparse.Namespace) -> int:
     return 0
 
 
+def _as_of(text: str | None) -> datetime:
+    if not text:
+        return datetime.now(UTC)
+    t = datetime.fromisoformat(text.replace("Z", "+00:00"))
+    if t.tzinfo is None:
+        raise SystemExit("--as-of needs a time zone, e.g. 2026-11-09T18:00Z")
+    return t.astimezone(UTC)
+
+
+def cmd_conditions_summary(args: argparse.Namespace) -> int:
+    import json
+
+    from .conditions.summary import render, summarise
+
+    s = summarise(db.connect(args.db), args.peak, _as_of(args.as_of))
+    print(json.dumps(s.as_dict(), indent=2) if args.json else render(s))
+    return 0
+
+
 def cmd_daily(args: argparse.Namespace) -> int:
     from .daily import default_steps, describe, run_daily
 
@@ -397,6 +416,13 @@ def build_parser() -> argparse.ArgumentParser:
     labels.add_parser("propose", help="run the rules over stored MIN reports").set_defaults(func=cmd_labels_propose)
     labels.add_parser("stats", help="counts by review status and label").set_defaults(func=cmd_labels_stats)
     labels.add_parser("promote", help="turn accepted candidates into observations").set_defaults(func=cmd_labels_promote)
+
+    cond = sub.add_parser("conditions", help="per-peak conditions summaries").add_subparsers(dest="action", required=True)
+    cs = cond.add_parser("summary", help="weather, exposure and official forecast for one peak, as known at a time")
+    cs.add_argument("--peak", required=True)
+    cs.add_argument("--as-of", help="UTC time, e.g. 2026-11-09T18:00Z (default: now)")
+    cs.add_argument("--json", action="store_true")
+    cs.set_defaults(func=cmd_conditions_summary)
 
     daily = sub.add_parser("daily", help="run every collector once, each guarded (for a scheduler; nothing is scheduled)")
     daily.add_argument("--dry-run", action="store_true", help="print the steps without running them")

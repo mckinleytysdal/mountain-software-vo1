@@ -92,6 +92,9 @@ class HourlyWeather:
     speed_700: float | None = None
     from_700: float | None = None
     z_700_m: float | None = None
+    # Temperatures at the model surface (2 m) and at 700 hPa, for summit-height estimates.
+    temp_2m_c: float | None = None
+    temp_700_c: float | None = None
 
 
 def _uv(speed: float, wind_from: float) -> tuple[float, float]:
@@ -161,7 +164,8 @@ def best_available_weather(
     72 h window has 72 values.
     """
     fmt = "%Y-%m-%dT%H:%M:%SZ"
-    extra = ", wind_speed_10m_kmh, wind_direction_10m_deg, wind_speed_700hpa_kmh, wind_direction_700hpa_deg, geopotential_height_700hpa_m"
+    extra = (", wind_speed_10m_kmh, wind_direction_10m_deg, wind_speed_700hpa_kmh, wind_direction_700hpa_deg,"
+             " geopotential_height_700hpa_m, temperature_2m_c, temperature_700hpa_c")
     if wind_level in ("700hPa", "blend"):
         spd, dirn = "wind_speed_700hpa_kmh", "wind_direction_700hpa_deg"
     elif wind_level == "hybrid":
@@ -183,14 +187,14 @@ def best_available_weather(
     for r in rows:
         if r[0] in best:
             continue  # already have a newer run for this hour
-        best[r[0]] = HourlyWeather(_parse(r[0]), r[2], r[3], r[4], "single_run", _parse(r[1]), *r[5:10])
+        best[r[0]] = HourlyWeather(_parse(r[0]), r[2], r[3], r[4], "single_run", _parse(r[1]), *r[5:12])
     if allow_stitched:
         for r in conn.execute(
             f"""SELECT valid_time_utc, {spd}, {dirn}, snowfall_cm{extra} FROM forecast_snapshots
                WHERE cell_id = ? AND product = 'historical_stitched' AND valid_time_utc > ? AND valid_time_utc <= ?""",
             (cell_id, start.strftime(fmt), min(end, as_of - timedelta(hours=publication_lag_hours)).strftime(fmt)),
         ):
-            best.setdefault(r[0], HourlyWeather(_parse(r[0]), r[1], r[2], r[3], "historical_stitched", None, *r[4:9]))
+            best.setdefault(r[0], HourlyWeather(_parse(r[0]), r[1], r[2], r[3], "historical_stitched", None, *r[4:11]))
     return [best[k] for k in sorted(best)]
 
 

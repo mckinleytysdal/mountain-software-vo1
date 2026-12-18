@@ -19,12 +19,12 @@ A pure function that, for one peak and an as-of time, summarises the recent weat
 
 ## Acceptance criteria
 
-- [ ] No value uses data published after the as-of time (test with a run published 1 h after as-of).
-- [ ] Circular mean of 350 and 10 degrees is 0 (test).
-- [ ] Missing weather gives caveats, not exceptions.
-- [ ] Works for a summit-point peak and a route peak.
-- [ ] `uv run pytest -q` passes; `tests/test_wording.py` passes.
-- [ ] Decisions recorded in `docs/decisions.md`; `docs/architecture.md` updated if a table, package or command was added.
+- [x] No value uses data published after the as-of time (test with a run published 1 h after as-of).
+- [x] Circular mean of 350 and 10 degrees is 0 (test).
+- [x] Missing weather gives caveats, not exceptions.
+- [x] Works for a summit-point peak and a route peak.
+- [x] `uv run pytest -q` passes; `tests/test_wording.py` passes.
+- [x] Decisions recorded in `docs/decisions.md`; `docs/architecture.md` updated if a table, package or command was added.
 
 ## Verify
 

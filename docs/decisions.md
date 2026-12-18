@@ -584,3 +584,26 @@ refuses a non-http(s) link. A peak is required so every report counts in `mounta
 `data/observations/reports/` with keys prefixed `report-`: without the prefix, a report and
 an own observation from the same day and peak would get the same key and one would overwrite
 the other in the database (caught while testing). No scraping and no automatic extraction.
+
+## Phase 4: Interpretation (2026-12-18)
+
+**D66. Conditions summary: one cell, ridge-top wind, known-by-then only (P4-01).**
+`conditions.summary.summarise(conn, peak_id, as_of)` reads the weather of one model cell: the
+cell of the summit point, or for a peak with only a route, the cell of that route's highest
+point (said in a caveat). All weather goes through `best_available_weather`, so an hour uses
+the newest run published by `as_of` (issue time + 3 h); a run published later is ignored even
+when stored (tested). Wind is the 700 hPa wind (ridge-top, about 3,000 m, D43) over the last
+72 h: max, mean, hours above the 25 km/h transport threshold, and the prevailing direction
+as an unweighted circular mean with an agreement value (1 = all hours the same direction,
+0 = no prevailing direction; 350 and 10 give 0). Snowfall sums over 24 h, 72 h and 7 days.
+Summit temperature is read off the straight line through the 2 m temperature at the model
+surface and the 700 hPa temperature at its height, extended to the published summit height;
+`best_available_weather` now also carries those two temperatures (no change to B0 or M1). The
+exposure part uses the newest stored B0+M1 run of the peak's routes whose window ended by
+`as_of`, and lists the 5 points where both indices are highest (ranked by the smaller of the
+two). The official forecast is the newest one issued by `as_of` for the peak's area, with its
+link. Every gap is a caveat, never an exception: no cell, no weather, missing hours, stitched
+archive hours, flagged rows, a model run older than 36 h, an exposure run more than 36 h
+older than `as_of`, no or expired official forecast. Hours missing only at the very end
+within the 3 h lag are said once as "not yet published" (they occur with stitched archive
+data; a forecast run published earlier already covers them).

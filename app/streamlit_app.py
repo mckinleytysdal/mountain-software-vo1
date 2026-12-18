@@ -256,6 +256,58 @@ def page_add_observation(conn) -> None:
     st.code(path.read_text(encoding="utf-8"), language="toml")
 
 
+def page_review_labels(conn) -> None:
+    from mountain_software.labels import candidates as lc
+    from mountain_software.labels.promote import promote
+    from mountain_software.labels.rules import RULES
+    from mountain_software.observations.schema import WIND_EFFECTS
+
+    st.header("Review label candidates")
+    st.write(
+        "Simple word and checkbox rules read Mountain Information Network reports and suggest a wind-effect label. "
+        "Nothing counts until you accept it. Accept when the quoted words really describe wind effect on the snow "
+        "that day; reject buried old layers, other places, or guesses. Accepted labels become observations "
+        "with the report's link (not its text)."
+    )
+    if not vd._has_table(conn, "label_candidates"):
+        st.info("No candidates table yet. Run `uv run mountain labels propose`.")
+        return
+    s = lc.stats(conn)
+    c1, c2, c3, c4 = st.columns(4)
+    c1.metric("To review", s["by_status"]["todo"])
+    c2.metric("Accepted", s["by_status"]["accepted"])
+    c3.metric("Rejected", s["by_status"]["rejected"])
+    c4.metric("Labels as observations", s["promoted_observations"], help="The B0 vs M1 scoring needs at least 10.")
+    c = lc.next_todo(conn)
+    if c is None:
+        st.success("Nothing left to review. Run `uv run mountain labels propose` after new MIN reports arrive.")
+        return
+    rule = RULES.get(c["rule_id"])
+    where = (f"{c['distance_m']:.0f} m from {c['match_kind']} {c['match_id']}" if c["match_kind"] != "region"
+             else f"more than 2 km from any scored point (region {c['region_id']} only)")
+    st.subheader(c["title"] or c["submission_id"])
+    st.write(f"Observed {c['observed_utc']} · published {c['published_utc'] or 'unknown'} · by {c['author'] or 'unknown'} · {where}")
+    st.markdown(f"Suggested label: **{c['proposed_wind_effect']}** · rule `{c['rule_id']}` v{c['rule_version']}"
+                + (f": {rule.description}" if rule else ""))
+    st.markdown("> " + c["evidence_quote"])
+    st.markdown(f"[Open the full report on avalanche.ca]({c['url']})")
+    st.map(pd.DataFrame({"lat": [c["lat"]], "lon": [c["lon"]]}), zoom=10, height=260)
+    note = st.text_input("Note (optional)", key=f"note_{c['candidate_id']}")
+    b1, b2, b3, b4 = st.columns([1, 1, 2, 2])
+    action = None
+    if b1.button("Accept", key="lab_accept"):
+        action = ("accepted", None)
+    if b2.button("Reject", key="lab_reject"):
+        action = ("rejected", None)
+    other = b3.selectbox("Or accept as", WIND_EFFECTS, index=WIND_EFFECTS.index(c["proposed_wind_effect"]), key="lab_other")
+    if b4.button("Accept with this label", key="lab_accept_other"):
+        action = ("accepted", other)
+    if action:
+        lc.review(conn, c["candidate_id"], action[0], action[1], note)
+        promote(conn, [c["submission_id"]])
+        st.rerun()
+
+
 STEPS = [
     ("Load routes", ["routes", "load"]),
     ("Weather cells", ["weather", "cells"]),
@@ -287,12 +339,13 @@ def page_run(db_path: str) -> None:
 def main() -> None:
     st.title("Mountain Software")
     db_path, conn = pick_db()
-    page = st.sidebar.radio("Page", ["Where we are", "What I think and why", "Explore a route", "Add an observation", "Every decision", "Run pipeline"])
+    page = st.sidebar.radio("Page", ["Where we are", "What I think and why", "Explore a route", "Add an observation", "Review labels", "Every decision", "Run pipeline"])
     {
         "Where we are": lambda: page_status(conn),
         "What I think and why": lambda: page_findings(conn),
         "Explore a route": lambda: page_explore(conn),
         "Add an observation": lambda: page_add_observation(conn),
+        "Review labels": lambda: page_review_labels(conn),
         "Every decision": lambda: page_decisions(conn),
         "Run pipeline": lambda: page_run(db_path),
     }[page]()

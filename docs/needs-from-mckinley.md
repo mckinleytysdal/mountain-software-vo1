@@ -57,4 +57,5 @@ Only things Claude cannot do or decide alone. Newest at the bottom.
     the form writes to git-ignored `data/observations/own/`. To publish them later, remove that line
     from `.gitignore` (D62).
 11. **Labels**: the B0 vs M1 comparison needs at least 10 reviewed `wind_effect` labels, from
-    field entries or reviewed MIN reports.
+    field entries or reviewed MIN reports. MIN candidates are ready to review in the app (page
+    Review labels, after `uv run mountain labels propose`); 37 of them are within 2 km of a scored point.

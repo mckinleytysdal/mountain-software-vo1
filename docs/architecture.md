@@ -17,7 +17,7 @@ a package, a table or a CLI command.
  AvCan forecasts .......... mountain avcan forecasts .... avcan_forecasts, avcan_areas, peak_forecast_areas
  MIN reports .............. mountain avcan min .......... min_submissions
  Field obs (TOML/form) .... mountain obs load ........... observations, evidence
- MIN label review (P3) .... app Input page .............. label_candidates
+ MIN label review ......... mountain labels propose ..... label_candidates -> observations (app: Review labels)
 ```
 
 Raw API responses go to git-ignored `data/raw/<source>/`. Logs from `scripts/daily.ps1` go to git-ignored `data/logs/`. The database is
@@ -30,7 +30,7 @@ is committed.
 |---|---|---|
 | `cli.py` | `mountain` command (argparse sub-commands) | built |
 | `daily.py` | `mountain daily`: every collector once, in order, each guarded, one `source_runs` row per step; `scripts/daily.ps1` wraps it for Task Scheduler (not scheduled) | built (P1-04) |
-| `db.py` | connection, numbered `MIGRATIONS` (12 so far) | built |
+| `db.py` | connection, numbered `MIGRATIONS` (13 so far) | built |
 | `gpx.py`, `geo.py`, `sampling.py`, `routes.py` | GPX parse, thin, 250 m route points, manifest load | built (Module 1) |
 | `weather/` | Open-Meteo client, cell discovery, collector, backfill | built (Module 2) |
 | `terrain/` | DEM window read, slope/aspect/curvature/TPI/Sx, landform map | built (Module 3) |
@@ -41,14 +41,14 @@ is committed.
 | `catalogue/` | summit-point peaks: summit grid (`peaks.py`), manifest peak checks; loaded by `mountain routes load` | built (P1-02) |
 | `health/` | coverage and freshness (`coverage.py`: `mountain status`), source registry and run log (`sources.py`), range checks (`quality.py`) | built (P1-01, P1-03) |
 | `avcan/` | Avalanche Canada: `client.py` (raw bytes saved, injectable fetch), `areas.py` (pure point-in-polygon, peak mapping by summit-grid majority), `forecasts.py` (`mountain avcan forecasts`), `min.py` (`mountain avcan min`: 31-day windows, pages, region boxes + 10 km, wind fields only) | built (P2-01, P2-02) |
-| `labels/` | MIN label-candidate rules, review, promotion to observations | planned (P3-02) |
+| `labels/` | `rules.py` (text and ticked-field rules, negation per clause), `match.py` (nearest route or summit-grid point within 2 km), `candidates.py` (propose, review, stats), `promote.py` (accepted labels to observations); `mountain labels propose/stats/promote`, app page Review labels | built (P3-02) |
 | `conditions/` | conditions summary and plain-language brief | planned (P4-01, P4-02) |
 | `evaluation/` | splits, B0 vs M1 scoring, bootstrap, report | planned (P4-03) |
 
 ## Tables
 
-Existing (migrations 1 to 12): `regions`, `peaks` (with summit point since 9), `peak_points`, `peak_point_cells`,
-`peak_terrain_features`, `data_sources`, `source_runs`, `avcan_areas`, `avcan_forecasts`, `peak_forecast_areas`, `min_submissions`, `routes`, `route_sources`, `route_points`,
+Existing (migrations 1 to 13): `regions`, `peaks` (with summit point since 9), `peak_points`, `peak_point_cells`,
+`peak_terrain_features`, `data_sources`, `source_runs`, `avcan_areas`, `avcan_forecasts`, `peak_forecast_areas`, `min_submissions`, `label_candidates`, `routes`, `route_sources`, `route_points`,
 `weather_cells`, `route_point_cells`, `weather_fetches`, `forecast_snapshots` (with `quality_flag` since 10),
 `dem_sources`, `terrain_features`, `route_point_sx`, `exposure_scores`, `observations`,
 `observation_evidence`, `stations`, `station_obs`, `station_cells`.
@@ -57,7 +57,6 @@ Planned (one migration per task, numbers assigned when built):
 
 | Table | Task | Key columns |
 |---|---|---|
-| `label_candidates` | P3-02 | candidate_id, submission_id, rule_id, proposed wind_effect, evidence quote, review status |
 
 ## Conventions
 

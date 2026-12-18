@@ -45,3 +45,36 @@ def test_observation_form_saves_and_refuses(tmp_path):
     (path,) = list((tmp_path / "own").iterdir())
     row = db.connect(db_path).execute("SELECT obs_key, wind_effect, peak_id FROM observations").fetchone()
     assert tuple(row) == (path.stem, "loaded", "victoria_north")
+
+
+def test_label_review_page_accepts_and_promotes(tmp_path):
+    import json
+
+    from mountain_software import db
+    from mountain_software.labels import candidates as lc
+    from mountain_software.routes import DEFAULT_MANIFEST, load_all
+
+    db_path = tmp_path / "m.sqlite"
+    conn = db.connect(db_path)
+    load_all(conn, DEFAULT_MANIFEST)
+    raw = tmp_path / "s.json"
+    raw.write_text(json.dumps({"observations": {"quick": {"comment": "Wind slab on the east side."}}}), encoding="utf-8")
+    conn.execute("""INSERT INTO min_submissions VALUES ('a', '2026-01-10T07:00:00Z', NULL, 51.38506, -116.31259,
+                    'lake_louise', 'Report a', 'https://avalanche.ca/mountain-information-network/submissions/a',
+                    'someone', 'quick', '{}', 0, ?, '2026-12-18T00:00:00Z', 't')""", (str(raw),))
+    conn.commit()
+    lc.propose(conn)
+    at = _app(db_path).run()
+    at.sidebar.radio[0].set_value("Review labels").run()
+    assert not at.exception
+    assert any("Wind slab on the east side" in m.value for m in at.markdown)
+    next(b for b in at.button if b.label == "Accept").click().run()
+    assert not at.exception
+    assert any("Nothing left to review" in m.value for m in at.success)
+    assert db.connect(db_path).execute("SELECT wind_effect FROM observations WHERE obs_key = 'min-a'").fetchone()[0] == "loaded"
+
+
+def test_label_review_page_on_empty_database(tmp_path):
+    at = _app(tmp_path / "empty.sqlite").run()
+    at.sidebar.radio[0].set_value("Review labels").run()
+    assert not at.exception

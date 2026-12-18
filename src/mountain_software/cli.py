@@ -248,6 +248,46 @@ def cmd_avcan_min(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_labels_propose(args: argparse.Namespace) -> int:
+    from .labels import candidates as lc
+    from .labels.rules import RULES
+
+    conn = db.connect(args.db)
+    r = lc.propose(conn)
+    print(f"== label candidates from {r.reports} MIN reports ({r.without_text} without a raw text file)")
+    print(f"   {r.new} new, {r.refreshed} refreshed (still to review), {r.kept_reviewed} already reviewed and kept")
+    for rule_id, n in sorted(r.by_rule.items()):
+        print(f"   {rule_id:24s} {n:4d}  proposes {RULES[rule_id].label:9s} {RULES[rule_id].description}")
+    print("   Every candidate needs a person's review (app page 'Review labels'); none is accepted automatically.")
+    return 0
+
+
+def cmd_labels_stats(args: argparse.Namespace) -> int:
+    from .labels import candidates as lc
+
+    s = lc.stats(db.connect(args.db))
+    print("== label candidates")
+    print("   by status:  " + ", ".join(f"{k} {v}" for k, v in s["by_status"].items()))
+    print("   by match:   " + (", ".join(f"{k} {v}" for k, v in sorted(s["by_match"].items())) or "none"))
+    print(f"   reports with a candidate: {s['reports_with_candidates']}")
+    print("   by status and label:")
+    for status, label, n in s["by_label"]:
+        print(f"     {status:9s} {label:10s} {n:4d}")
+    print(f"   reviewed MIN labels promoted to observations: {s['promoted_observations']} "
+          "(the B0 vs M1 scoring needs at least 10 reviewed labels)")
+    return 0
+
+
+def cmd_labels_promote(args: argparse.Namespace) -> int:
+    from .labels.promote import promote
+
+    r = promote(db.connect(args.db))
+    print(f"== {r.promoted} observations from accepted candidates, {r.removed} removed (no accepted label left)")
+    for sid in r.conflicts:
+        print(f"   conflict, not promoted: {sid} has none_seen and a wind label accepted")
+    return 0
+
+
 def cmd_daily(args: argparse.Namespace) -> int:
     from .daily import default_steps, describe, run_daily
 
@@ -351,6 +391,12 @@ def build_parser() -> argparse.ArgumentParser:
     sc.add_argument("--days", type=int, default=7)
     sc.add_argument("--raw-dir", default="data/raw")
     sc.set_defaults(func=cmd_stations_collect)
+
+    labels = sub.add_parser("labels", help="wind-effect label candidates from MIN reports").add_subparsers(
+        dest="action", required=True)
+    labels.add_parser("propose", help="run the rules over stored MIN reports").set_defaults(func=cmd_labels_propose)
+    labels.add_parser("stats", help="counts by review status and label").set_defaults(func=cmd_labels_stats)
+    labels.add_parser("promote", help="turn accepted candidates into observations").set_defaults(func=cmd_labels_promote)
 
     daily = sub.add_parser("daily", help="run every collector once, each guarded (for a scheduler; nothing is scheduled)")
     daily.add_argument("--dry-run", action="store_true", help="print the steps without running them")

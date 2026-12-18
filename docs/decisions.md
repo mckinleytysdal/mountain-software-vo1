@@ -533,3 +533,27 @@ comes from tzdata, not from the user. While testing, the December 2026 offset ca
 -06:00, not -07:00: Alberta moved to permanent UTC-6 ("Alberta Time") on 1 November 2026
 (alberta.ca), and tzdata 2026f has it. The template's "MST is -07:00" note now says so. Older
 records keep their own offsets, so nothing stored changes.
+
+**D63. MIN labels: visible rules propose, a person decides (P3-02).** `mountain labels
+propose` runs six text rules and three ticked-field rules over every stored MIN report and
+writes one candidate per (report, rule) to `label_candidates` (migration 13): proposed
+`wind_effect`, a quote of at most 200 characters (kept in the git-ignored database only), and
+the nearest route or summit-grid point within 2 km, else "region". Rules: wind slab, wind
+loading or cross-loading, cornices/pillows/drifts → loaded; scoured, stripped, sastrugi,
+wind-hammered → scoured; wind-affected snow, wind crust, ticked `windAffected` → mixed (wind
+changed the surface, direction unknown); "no wind effect" and similar, ticked
+`noWindExposure` → none_seen; a lee or cross-loaded avalanche start zone → loaded. A word with
+a negator in the four words before it, in the same clause, does not fire ("no wind slab");
+"no wind" alone is weather and proposes nothing. The keyword list came from counting phrases
+in the 161 stored reports (for example "wind slab" in 34, "wind affect/effect" in 34). A rerun
+refreshes candidates still waiting and never touches reviewed ones. Review happens only in
+the app (one candidate at a time, nearest first; accept, reject, or accept with another
+label); nothing is accepted automatically. All accepted candidates of one report become one
+observation `min-<submission id>` (source `min_report`, confidence medium, the link as
+evidence, never the text): one label stays; loaded + scoured or mixed gives mixed; none_seen
+with a wind label is a conflict and is not promoted; withdrawing every acceptance removes the
+observation. Time precision is "day" when the MIN time is local midnight (the date-only case),
+else "hour". First live run (2026-12-18): 165 candidates from 93 of 161 reports; 37
+candidates from 21 reports within 2 km of a scored point, 128 region-level. Known limits:
+keywords cannot tell a buried old wind slab from new loading, or which aspect was loaded; the
+reviewer must. Region-level candidates are context, not labels for a specific point.

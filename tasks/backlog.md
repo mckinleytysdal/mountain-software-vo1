@@ -29,7 +29,7 @@ Status values: `todo`, `doing`, `blocked` (say why), `done`.
 | ID | Task | Size | Depends on | Status | Brief |
 |---|---|---|---|---|---|
 | P3-01 | Field observation form in the app | M | P1-02 | done | [brief](phase-3/P3-01-observation-form.md) |
-| P3-02 | MIN wind-loading label candidates and review | L | P2-02, P3-01 | todo | [brief](phase-3/P3-02-min-label-review.md) |
+| P3-02 | MIN wind-loading label candidates and review | L | P2-02, P3-01 | done | [brief](phase-3/P3-02-min-label-review.md) |
 | P3-03 | Add a route from the app | S | P1-02 | todo | [brief](phase-3/P3-03-add-route-upload.md) |
 | P3-04 | Trip-report link register | S | P3-01 | todo | [brief](phase-3/P3-04-report-links.md) |
 
@@ -55,7 +55,7 @@ Status values: `todo`, `doing`, `blocked` (say why), `done`.
 - P1-02: which extra peaks (up to 2 per region). Feature built; adding a peak is a manifest entry (see `docs/needs-from-mckinley.md` item 7).
 - P1-04: turn the daily schedule on now (Windows) or wait for the Mini PC.
 - P3-01: own observation files are kept local (default, D62); say if they should be public.
-- Field season: enter observations with `wind_effect`; the scoring harness needs at least 10 reviewed labels.
+- Labels: review MIN candidates in the app (page Review labels; 37 candidates from 21 reports are within 2 km of a scored point) and enter field observations with `wind_effect`; the scoring harness needs at least 10 reviewed labels.
 
 ## Ideas (not scheduled)
 

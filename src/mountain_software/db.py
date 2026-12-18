@@ -489,6 +489,30 @@ MIGRATIONS: list[str] = [
     );
     CREATE INDEX min_submissions_region_time ON min_submissions (region_id, observed_utc);
     """,
+    # 13: P3-02, wind-effect label candidates proposed by rules, reviewed by a person
+    """
+    CREATE TABLE label_candidates (
+        candidate_id          INTEGER PRIMARY KEY,
+        submission_id         TEXT NOT NULL REFERENCES min_submissions(submission_id) ON DELETE CASCADE,
+        rule_id               TEXT NOT NULL,
+        rule_version          TEXT NOT NULL,
+        proposed_wind_effect  TEXT NOT NULL,
+        evidence_quote        TEXT NOT NULL CHECK (length(evidence_quote) <= 200),
+        match_kind            TEXT NOT NULL CHECK (match_kind IN ('route', 'peak', 'region')),
+        match_id              TEXT,
+        match_point           INTEGER,
+        distance_m            REAL,
+        peak_id               TEXT,
+        review_status         TEXT NOT NULL DEFAULT 'todo' CHECK (review_status IN ('todo', 'accepted', 'rejected')),
+        final_wind_effect     TEXT,
+        note                  TEXT,
+        reviewed_utc          TEXT,
+        proposed_utc          TEXT NOT NULL,
+        obs_key               TEXT,
+        UNIQUE (submission_id, rule_id)
+    );
+    CREATE INDEX label_candidates_status ON label_candidates (review_status);
+    """,
 ]
 
 

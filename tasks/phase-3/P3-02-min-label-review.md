@@ -22,12 +22,12 @@ Turn MIN reports into candidate `wind_effect` labels with simple, visible rules,
 
 ## Acceptance criteria
 
-- [ ] Each rule has a unit test with a positive, a negative and a negated example.
-- [ ] Re-running propose does not duplicate candidates and does not reset reviewed ones.
-- [ ] Promoting is idempotent and links back to the candidate.
-- [ ] `mountain labels stats` prints counts by status and label.
-- [ ] `uv run pytest -q` passes; `tests/test_wording.py` passes.
-- [ ] Decisions recorded in `docs/decisions.md`; `docs/architecture.md` updated if a table, package or command was added.
+- [x] Each rule has a unit test with a positive, a negative and a negated example.
+- [x] Re-running propose does not duplicate candidates and does not reset reviewed ones.
+- [x] Promoting is idempotent and links back to the candidate.
+- [x] `mountain labels stats` prints counts by status and label.
+- [x] `uv run pytest -q` passes; `tests/test_wording.py` passes.
+- [x] Decisions recorded in `docs/decisions.md`; `docs/architecture.md` updated if a table, package or command was added.
 
 ## Verify
 

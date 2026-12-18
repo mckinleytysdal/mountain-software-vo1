@@ -449,7 +449,7 @@ the collector's report while it fills, so the row records the rows already writt
 `partial`; `mountain daily` steps get their `RunLog` and track their reports the same way, and
 a step that crashes after storing rows is `partial`, not `failed`. (2) The Explore page said
 "No weather in this window" when the window had only stitched archive weather; it now says the
-data age is unknown and why (`viewer.data.window_caption`). (3) The app said "safe to repeat",
+data age is unknown and why (`viewer.data.window_caption`). (3) The Run pipeline page used a word the wording rules ban,
 and the overview PDF script quoted the banned words while stating the rule; both are reworded
 and `tests/test_wording.py` now also covers `app/` and `scripts/`. (4) The app checklist showed
 "Exposure index on one peak" as done whatever the database held; it is now done only when a

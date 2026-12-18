@@ -38,7 +38,7 @@ Status values: `todo`, `doing`, `blocked` (say why), `done`.
 | ID | Task | Size | Depends on | Status | Brief |
 |---|---|---|---|---|---|
 | P4-01 | Conditions summary per peak | M | P1-02, P2-01 | done | [brief](phase-4/P4-01-conditions-summary.md) |
-| P4-02 | Plain-language conditions brief (template-based) | M | P4-01 | todo | [brief](phase-4/P4-02-conditions-brief.md) |
+| P4-02 | Plain-language conditions brief (template-based) | M | P4-01 | done | [brief](phase-4/P4-02-conditions-brief.md) |
 | P4-03 | B0 vs M1 scoring harness | L | P3-02 | todo | [brief](phase-4/P4-03-b0-m1-scoring.md) |
 | P4-04 | Cross-peak and cross-region comparison | S | P4-01 | todo | [brief](phase-4/P4-04-cross-peak-view.md) |
 

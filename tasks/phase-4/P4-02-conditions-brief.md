@@ -19,12 +19,12 @@ Turn a conditions summary into a short, readable paragraph per peak where every 
 
 ## Acceptance criteria
 
-- [ ] Every sentence has at least one evidence item (test).
-- [ ] The banned-word list never appears in any template (test renders every template branch and checks).
-- [ ] Missing official forecast gives an explicit 'no official forecast found' line with the general link.
-- [ ] Snapshot tests for 3 fixture situations: calm, storm with wind, missing data.
-- [ ] `uv run pytest -q` passes; `tests/test_wording.py` passes.
-- [ ] Decisions recorded in `docs/decisions.md`; `docs/architecture.md` updated if a table, package or command was added.
+- [x] Every sentence has at least one evidence item (test).
+- [x] The banned-word list never appears in any template (test renders every template branch and checks).
+- [x] Missing official forecast gives an explicit 'no official forecast found' line with the general link.
+- [x] Snapshot tests for 3 fixture situations: calm, storm with wind, missing data.
+- [x] `uv run pytest -q` passes; `tests/test_wording.py` passes.
+- [x] Decisions recorded in `docs/decisions.md`; `docs/architecture.md` updated if a table, package or command was added.
 
 ## Verify
 

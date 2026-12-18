@@ -307,6 +307,17 @@ def cmd_conditions_summary(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_conditions_brief(args: argparse.Namespace) -> int:
+    import json
+
+    from .conditions.brief import render_brief
+    from .conditions.summary import summarise
+
+    b = render_brief(summarise(db.connect(args.db), args.peak, _as_of(args.as_of)))
+    print(json.dumps(b.as_dict(), indent=2) if args.json else b.markdown)
+    return 0
+
+
 def cmd_daily(args: argparse.Namespace) -> int:
     from .daily import default_steps, describe, run_daily
 
@@ -423,6 +434,11 @@ def build_parser() -> argparse.ArgumentParser:
     cs.add_argument("--as-of", help="UTC time, e.g. 2026-11-09T18:00Z (default: now)")
     cs.add_argument("--json", action="store_true")
     cs.set_defaults(func=cmd_conditions_summary)
+    cb = cond.add_parser("brief", help="plain-language brief from the summary, every sentence with its evidence")
+    cb.add_argument("--peak", required=True)
+    cb.add_argument("--as-of", help="UTC time, e.g. 2026-11-09T18:00Z (default: now)")
+    cb.add_argument("--json", action="store_true")
+    cb.set_defaults(func=cmd_conditions_brief)
 
     daily = sub.add_parser("daily", help="run every collector once, each guarded (for a scheduler; nothing is scheduled)")
     daily.add_argument("--dry-run", action="store_true", help="print the steps without running them")

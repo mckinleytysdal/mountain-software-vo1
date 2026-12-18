@@ -607,3 +607,19 @@ archive hours, flagged rows, a model run older than 36 h, an exposure run more t
 older than `as_of`, no or expired official forecast. Hours missing only at the very end
 within the 3 h lag are said once as "not yet published" (they occur with stitched archive
 data; a forecast run published earlier already covers them).
+
+**D67. Conditions brief: fixed templates, evidence per sentence (P4-02).** `render_brief`
+turns a conditions summary into seven sentences in a fixed order: snow, ridge-top wind,
+summit-height temperature, exposure points, data age and limits, the official forecast (or
+"No official forecast found for this peak at this time" with the general link), and the
+disclaimer that this is relative exposure to potential wind loading, not a hazard rating,
+an official warning or a verified observation. Each template is chosen by one threshold in
+`BriefThresholds` (72 h snow under 1 cm / under 10 cm / more; 12 or more of 72 h above the
+transport threshold; direction named only when agreement is at least 0.5; summit maximum
+above 0 °C; data older than 36 h), and the thresholds are printed with the brief. Each
+sentence carries evidence items (source, time, value) shown as numbered notes. The wind
+sentence describes when wind can move snow; it never says what a slope will do. No LLM text
+(SPEC section 2). Snapshot files in `tests/snapshots/` pin the wording for three made-up
+situations (calm, storm with wind, missing data); a test reaches every template branch and
+checks every sentence for evidence and every brief for the banned words plus the bare verb
+and "danger rating".

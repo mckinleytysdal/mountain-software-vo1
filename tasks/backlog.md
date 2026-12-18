@@ -22,7 +22,7 @@ Status values: `todo`, `doing`, `blocked` (say why), `done`.
 |---|---|---|---|---|---|
 | P2-01 | Avalanche Canada forecasts and areas | L | P1-03 | done | [brief](phase-2/P2-01-avcan-forecasts.md) |
 | P2-02 | MIN report ingestion | L | P2-01 | done | [brief](phase-2/P2-02-min-ingestion.md) |
-| P2-03 | Ridge-top stations as a regular source | S | P1-03 | todo | [brief](phase-2/P2-03-stations-as-source.md) |
+| P2-03 | Ridge-top stations as a regular source | S | P1-03 | done | [brief](phase-2/P2-03-stations-as-source.md) |
 
 ## Phase 3: Input
 

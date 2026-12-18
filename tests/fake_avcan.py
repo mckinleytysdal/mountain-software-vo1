@@ -41,3 +41,34 @@ class FakeAvcan:
     @property
     def min_list_calls(self) -> list[str]:
         return [u for u in self.calls if u.startswith(LIST_URL + "?")]
+
+
+class FakeStations:
+    """A pretend weather.prod.avalanche.ca: the station list and hourly measurements, made-up values."""
+
+    def __init__(self, missing: set | None = None, broken: set | None = None):
+        self.calls: list[tuple[str, dict | None]] = []
+        self.missing = missing or set()  # station ids left out of the station list
+        self.broken = broken or set()  # station ids whose measurements request fails
+
+    def __call__(self, url: str, params: dict | None = None):
+        from datetime import datetime, timedelta
+
+        from mountain_software.validation.stations import STATIONS
+
+        self.calls.append((url, params))
+        if url.endswith("/stations"):
+            return [{"stationId": s["station_id"], "name": s["name"], "latitude": 51.0 + i, "longitude": -116.0,
+                     "elevation": 2500, "source": "test", "externalId": f"X{i}"}
+                    for i, s in enumerate(STATIONS) if s["station_id"] not in self.missing]
+        sid = int(url.rsplit("/", 2)[1])
+        if sid in self.broken:
+            raise TimeoutError(f"station {sid}: read timed out")
+        t = datetime.fromisoformat(params["fromDate"].replace("Z", "+00:00"))
+        t1 = datetime.fromisoformat(params["toDate"].replace("Z", "+00:00"))
+        out = []
+        while t <= t1:
+            out.append({"stationId": sid, "measurementDateTime": t.strftime("%Y-%m-%dT%H:%M:%SZ"), "airTempAvg": -5.0,
+                        "windSpeedAvg": 30.0, "windDirAvg": 250, "windSpeedGust": 45.0, "relativeHumidity": 80})
+            t += timedelta(hours=1)
+        return out

@@ -18,7 +18,7 @@ import math
 import sqlite3
 import time
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 from typing import Any
@@ -40,6 +40,8 @@ STATIONS = [
 ]
 
 METHOD_VERSION = "station-compare-v1"
+SOURCE_ID = "avcan_stations"
+COLLECT_DAYS = 7
 
 
 def _fetch_json(url: str, params: dict[str, Any] | None = None, timeout_s: float = 60.0) -> Any:
@@ -111,6 +113,74 @@ def fetch_measurements(
         day = chunk_end + timedelta(days=1)
         sleep(1.0)
     return n
+
+
+@dataclass
+class Report:
+    rows_written: int = 0
+    stations: int = 0
+    errors: list[str] = field(default_factory=list)
+    notes: list[str] = field(default_factory=list)
+
+
+def collect(
+    conn: sqlite3.Connection,
+    fetch_json: Callable[..., Any] | None = None,
+    days: int = COLLECT_DAYS,
+    now: datetime | None = None,
+    raw_dir: Path = Path("data/raw"),
+    sleep: Callable[[float], None] | None = None,
+    report: Report | None = None,
+    log_run: bool = True,
+) -> Report:
+    """Routine collection: the last ``days`` days of hourly measurements for every station in STATIONS.
+
+    One station failing is recorded and the others still run (the run is then
+    partial). Upserts on (station_id, valid_time_utc), so a rerun adds no
+    rows. Writes one ``source_runs`` row unless ``log_run`` is False.
+    """
+    report = report if report is not None else Report()
+    fetch_json = fetch_json or _fetch_json
+    sleep = sleep or time.sleep
+    if not log_run:
+        return _collect(conn, fetch_json, days, now, raw_dir, sleep, report)
+    from ..health.sources import logged_run
+
+    with logged_run(conn, SOURCE_ID, f"stations collect, last {days} days") as run:
+        _collect(conn, fetch_json, days, now, raw_dir, sleep, run.track(report))
+    return report
+
+
+def _collect(conn, fetch_json, days, now, raw_dir, sleep, report: Report) -> Report:
+    end = (now or datetime.now(UTC)).astimezone(UTC).date()
+    start = end - timedelta(days=days - 1)
+    meta = station_metadata(fetch_json)
+    for s in STATIONS:
+        sid = s["station_id"]
+        if sid not in meta:
+            report.errors.append(f"station {sid} ({s['name']}) is not in the station list any more")
+            continue
+        try:
+            store_station(conn, meta[sid])
+            report.rows_written += fetch_measurements(conn, sid, start, end, raw_dir, fetch_json, sleep)
+            report.stations += 1
+        except Exception as exc:  # one station down never stops the others
+            report.errors.append(f"station {sid} ({s['name']}): {type(exc).__name__}: {exc}")
+    return report
+
+
+def freshness(conn: sqlite3.Connection, now_utc: datetime) -> list[dict]:
+    """Newest measurement per chosen station, with its age in hours and the rows of the last 7 days."""
+    since = (now_utc - timedelta(days=COLLECT_DAYS)).strftime("%Y-%m-%dT%H:%M:%SZ")
+    out = []
+    for s in STATIONS:
+        newest, recent = conn.execute(
+            "SELECT MAX(valid_time_utc), SUM(valid_time_utc >= ?) FROM station_obs WHERE station_id = ?",
+            (since, s["station_id"]),
+        ).fetchone()
+        age = None if newest is None else round((now_utc - parse_measurement_time(newest)).total_seconds() / 3600, 1)
+        out.append({**s, "newest_utc": newest, "age_hours": age, "rows_7d": recent or 0})
+    return out
 
 
 def station_cell(

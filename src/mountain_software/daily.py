@@ -102,8 +102,26 @@ def min_step(fetch: Callable | None = None, raw_dir: Path = Path("data/raw/min")
     return run
 
 
+def stations_step(
+    fetch_json: Callable | None = None, raw_dir: Path = Path("data/raw"), sleep: Callable | None = None
+) -> StepFn:
+    """The last 7 days of hourly measurements from the chosen ridge-top stations."""
+
+    def run(conn: sqlite3.Connection, log: RunLog):
+        from .validation import stations as st
+
+        st.collect(conn, fetch_json, raw_dir=raw_dir, sleep=sleep, report=log.track(st.Report()), log_run=False)
+        return None
+
+    return run
+
+
 def default_steps(
-    fetch: Callable | None = None, raw_dir: Path = Path("data/raw"), avcan_fetch: Callable | None = None
+    fetch: Callable | None = None,
+    raw_dir: Path = Path("data/raw"),
+    avcan_fetch: Callable | None = None,
+    stations_fetch: Callable | None = None,
+    sleep: Callable | None = None,
 ) -> list[Step]:
     """The round, in order. Later phases replace the ``None`` runs with real collectors."""
     return [
@@ -113,7 +131,8 @@ def default_steps(
              "official forecast areas and current forecasts (links and times only); map peaks to areas"),
         Step("MIN reports", "avcan_min", min_step(avcan_fetch, raw_dir / "min"),
              f"Mountain Information Network reports observed in the last {MIN_LOOKBACK_DAYS} days, inside our regions"),
-        Step("ridge-top stations", "avcan_stations", None, "built in task P2-03"),
+        Step("ridge-top stations", "avcan_stations", stations_step(stations_fetch, raw_dir, sleep),
+             "last 7 days of hourly wind and temperature from the chosen ridge-top stations"),
     ]
 
 

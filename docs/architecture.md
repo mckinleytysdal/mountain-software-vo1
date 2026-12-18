@@ -13,7 +13,7 @@ a package, a table or a CLI command.
                             backfill/collect              forecast_snapshots          conditions/ (P4) ........ (Overview, Peak, Input,
  NRCan MRDEM-30 ........... mountain terrain compute .... terrain_features,           evaluation/ (P4) ......... Research, Data health)
                                                           route_point_sx
- AvCan stations ........... validation/stations.py ...... stations, station_obs
+ AvCan stations ........... mountain stations collect ... stations, station_obs
  AvCan forecasts .......... mountain avcan forecasts .... avcan_forecasts, avcan_areas, peak_forecast_areas
  MIN reports .............. mountain avcan min .......... min_submissions
  Field obs (TOML/form) .... mountain obs load ........... observations, evidence
@@ -36,7 +36,7 @@ is committed.
 | `terrain/` | DEM window read, slope/aspect/curvature/TPI/Sx, landform map | built (Module 3) |
 | `exposure/` | B0 baseline, M1 index, report, daily scan | built (Module 4) |
 | `observations/` | TOML schema, validation, store, nearest route point | built (Module 5) |
-| `validation/` | ridge-top station check | built |
+| `validation/` | ridge-top stations: model check (`compare`) and routine collection (`collect`, `freshness`; `mountain stations collect`, shown in `mountain status`) | built (P2-03 made it a daily source) |
 | `viewer/` | data queries for the app and the static viewer page | built |
 | `catalogue/` | summit-point peaks: summit grid (`peaks.py`), manifest peak checks; loaded by `mountain routes load` | built (P1-02) |
 | `health/` | coverage and freshness (`coverage.py`: `mountain status`), source registry and run log (`sources.py`), range checks (`quality.py`) | built (P1-01, P1-03) |

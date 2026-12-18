@@ -4,6 +4,16 @@ v1 work is tracked in [`tasks/backlog.md`](../tasks/backlog.md); v1 done checks 
 `SPEC.md` section 6. The tables below are the Prototype 0 checks (archived spec:
 [`spec/prototype-0.md`](spec/prototype-0.md)).
 
+## v1 progress (updated 2026-12-18)
+
+| Phase | State | How checked |
+|---|---|---|
+| 1 Foundation (P1-01 to P1-04) | Done | `uv run pytest -q`; `mountain status`, `mountain daily --dry-run` run live |
+| 2 Aggregation (P2-01 to P2-03) | Done | `uv run pytest -q` (261 passed, 3 skipped); live on the Windows PC: `mountain avcan forecasts` (3 peaks mapped), `mountain avcan min` (161 reports Dec 2025 to Feb 2026), `mountain stations collect` (3 stations), each rerun adds no rows |
+| 3 to 5 | Not started | |
+
+`mountain daily` now runs all four collectors. It is still not scheduled (`docs/minipc-setup.md`).
+
 ## Prototype 0 status
 
 Updated 2026-11-19. "Passed" means checked by a command that was run; the

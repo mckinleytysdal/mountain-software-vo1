@@ -19,11 +19,11 @@ Make the Avalanche Canada ridge-top stations a routine source (collected daily a
 
 ## Acceptance criteria
 
-- [ ] Rerun adds no duplicates.
-- [ ] Status shows the newest station time per station.
-- [ ] Existing station tests pass.
-- [ ] `uv run pytest -q` passes; `tests/test_wording.py` passes.
-- [ ] Decisions recorded in `docs/decisions.md`; `docs/architecture.md` updated if a table, package or command was added.
+- [x] Rerun adds no duplicates.
+- [x] Status shows the newest station time per station.
+- [x] Existing station tests pass.
+- [x] `uv run pytest -q` passes; `tests/test_wording.py` passes.
+- [x] Decisions recorded in `docs/decisions.md`; `docs/architecture.md` updated if a table, package or command was added.
 
 ## Verify
 

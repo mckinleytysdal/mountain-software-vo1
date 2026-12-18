@@ -502,3 +502,16 @@ only the whitelisted wind fields; a hygiene test checks for photo links, account
 comments. Live run the same day: 2,148 reports from December 2025 to February 2026, 161 inside
 our regions (Burstall 52, Icefield 29, Lake Louise 80), 89 of them with a wind field. The
 2026-27 season so far returned only 1 report Canada-wide since 1 November.
+
+**D61. Ridge-top stations are a daily source (P2-03).** `mountain stations collect` (and the
+fourth `mountain daily` step) fetches the station list, then the last 7 days of hourly
+measurements for the three chosen stations (Bosworth Upper, Tangle Ridge, Burstall Pass),
+upserting on (station, hour), so a rerun adds no rows. Seven days, not one, so a missed
+day or a late station upload is filled in on the next run. One station failing is recorded
+and the others still run (the run is then `partial`); a station missing from the list is an
+error, not a silent skip. `rows_written` here counts upserted hours (435 on each live run on
+2026-12-18), not new hours; the MIN collector counts new rows, because it skips stored
+reports before fetching. `mountain status` gains a stations section with the newest
+measurement, age and 7-day row count per station, marked STALE past the same 36 h limit as
+the weather; `mountain status --json` is unchanged (route rows only). No schema change:
+migration 8 already had `stations` and `station_obs`.

@@ -221,9 +221,27 @@ def render_sources(sources: list[dict]) -> str:
     return "\n".join(lines)
 
 
-def render_table(rows: list[CoverageRow], now_utc: datetime, sources: list[dict] | None = None) -> str:
-    """Fixed-width text table for the terminal, then the sources section when ``sources`` is given."""
+def render_stations(stations: list[dict]) -> str:
+    """Newest measurement per station (from ``validation.stations.freshness``)."""
+    lines = ["stations (newest measurement)"]
+    for s in stations:
+        if s["newest_utc"] is None:
+            lines.append(f"  {s['station_id']:>4d}  {s['name']:16s} {s['region_id']:12s} no measurements stored")
+        else:
+            stale = "  STALE" if s["age_hours"] > STALE_AFTER_HOURS else ""
+            lines.append(
+                f"  {s['station_id']:>4d}  {s['name']:16s} {s['region_id']:12s} {s['newest_utc']}  "
+                f"age {s['age_hours']:.1f} h  rows last 7 days {s['rows_7d']}{stale}"
+            )
+    return "\n".join(lines)
+
+
+def render_table(
+    rows: list[CoverageRow], now_utc: datetime, sources: list[dict] | None = None, stations: list[dict] | None = None
+) -> str:
+    """Fixed-width text table for the terminal, then the sources and stations sections when given."""
     tail = f"\n\n{render_sources(sources)}" if sources else ""
+    tail += f"\n\n{render_stations(stations)}" if stations else ""
     if not rows:
         return "no routes loaded" + tail
 

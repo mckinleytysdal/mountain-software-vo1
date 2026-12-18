@@ -79,3 +79,10 @@ On 2026-11-18 Bosworth Upper was compared with the nearest stored cell 8.8 km
 away, because the Open-Meteo daily limit had been reached. Those numbers
 (blend MAE 7.2, 700 hPa MAE 8.2, 10 m MAE 17.6) pointed the same way and are
 replaced by the table above.
+
+## Routine collection (P2-03, 2026-12-18)
+
+`mountain stations collect` upserts the last 7 days of hourly measurements for the three
+stations above, and `mountain daily` runs it as its fourth step. `mountain status` lists the
+newest measurement per station, its age, and the rows of the last 7 days. Raw responses
+stay in git-ignored `data/raw/avcan/<station id>/`.

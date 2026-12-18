@@ -4,7 +4,7 @@ import re
 from pathlib import Path
 from types import SimpleNamespace
 
-from fake_avcan import FakeAvcan
+from fake_avcan import FakeAvcan, FakeStations
 from fake_openmeteo import FakeOpenMeteo
 from mountain_software import cli
 from mountain_software import daily as dl
@@ -82,19 +82,20 @@ def test_weather_step_writes_one_run_row_not_two(loaded, raw_dir):
     assert [r["source_id"] for r in runs(loaded)] == ["open_meteo_hrdps"]
 
 
-def test_unbuilt_steps_are_listed_not_run(conn, tmp_path):
-    steps = dl.default_steps(fetch=FakeOpenMeteo(), raw_dir=tmp_path, avcan_fetch=FakeAvcan())
+def test_default_round_runs_all_four_steps_with_fakes(conn, tmp_path):
+    steps = dl.default_steps(fetch=FakeOpenMeteo(), raw_dir=tmp_path, avcan_fetch=FakeAvcan(),
+                             stations_fetch=FakeStations(), sleep=lambda s: None)
     assert [s.source_id for s in steps] == ["open_meteo_hrdps", "avcan_forecasts", "avcan_min", "avcan_stations"]
     lines = []
     result = dl.run_daily(conn, steps, log=lines.append)
-    assert [s.status for s in result.steps] == ["ok", "ok", "ok", "not built"]
+    assert [s.status for s in result.steps] == ["ok", "ok", "ok", "ok"]
     assert (tmp_path / "avcan").is_dir()  # raw AvCan responses go under the daily raw folder
     assert result.exit_code == 0
-    assert any("not built yet" in x for x in lines)
+    assert conn.execute("SELECT COUNT(DISTINCT station_id) FROM station_obs").fetchone()[0] == 3
     # No cells yet: the weather step is ok with a note, and still logged once.
     r = runs(conn)[0]
     assert r["source_id"] == "open_meteo_hrdps" and r["status"] == "ok" and "no weather cells yet" in r["message"]
-    assert [x["source_id"] for x in runs(conn)] == ["open_meteo_hrdps", "avcan_forecasts", "avcan_min"]
+    assert [x["source_id"] for x in runs(conn)] == ["open_meteo_hrdps", "avcan_forecasts", "avcan_min", "avcan_stations"]
 
 
 def test_dry_run_lists_steps_and_writes_nothing(tmp_path, capsys):
@@ -146,3 +147,11 @@ def test_step_crash_keeps_rows_it_had_tracked(conn):
     (r,) = runs(conn)
     assert (r["status"], r["rows_written"]) == ("partial", 12)
     assert result.steps[0].status == "partial" and result.exit_code == 1
+
+
+def test_a_step_without_code_is_listed_not_run(conn):
+    lines = []
+    result = dl.run_daily(conn, [dl.Step("future source", "avcan_min", None, "planned")], log=lines.append)
+    assert result.steps[0].status == "not built" and result.exit_code == 0
+    assert any("not built yet" in x for x in lines)
+    assert runs(conn) == []

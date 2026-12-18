@@ -178,6 +178,7 @@ def cmd_status(args: argparse.Namespace) -> int:
 
     from .health.coverage import coverage, render_table
     from .health.sources import sources_summary
+    from .validation.stations import freshness
 
     conn = db.connect(args.db)
     now = datetime.now(UTC)
@@ -185,8 +186,22 @@ def cmd_status(args: argparse.Namespace) -> int:
     if args.json:
         print(json.dumps([r.as_dict() for r in rows], indent=2))
     else:
-        print(render_table(rows, now, sources_summary(conn)))
+        print(render_table(rows, now, sources_summary(conn), freshness(conn, now)))
     return 0
+
+
+def cmd_stations_collect(args: argparse.Namespace) -> int:
+    from .validation import stations as st
+
+    conn = db.connect(args.db)
+    report = st.collect(conn, days=args.days, raw_dir=Path(args.raw_dir))
+    print(f"== stations: {report.stations} of {len(st.STATIONS)} collected, {report.rows_written} hourly rows upserted"
+          f" (last {args.days} days)")
+    for s in st.freshness(conn, datetime.now(UTC)):
+        print(f"   {s['station_id']:>4d}  {s['name']:16s} newest {s['newest_utc'] or '-'}")
+    for e in report.errors:
+        print(f"   error: {e}")
+    return 0 if not report.errors else 1
 
 
 def cmd_avcan_forecasts(args: argparse.Namespace) -> int:
@@ -329,6 +344,13 @@ def build_parser() -> argparse.ArgumentParser:
     am.add_argument("--raw-dir", default="data/raw/min")
     am.add_argument("--refresh", action="store_true", help="fetch details again for reports already stored")
     am.set_defaults(func=cmd_avcan_min)
+
+    stations = sub.add_parser("stations", help="Avalanche Canada ridge-top weather stations").add_subparsers(
+        dest="action", required=True)
+    sc = stations.add_parser("collect", help="upsert the last days of hourly measurements for the chosen stations")
+    sc.add_argument("--days", type=int, default=7)
+    sc.add_argument("--raw-dir", default="data/raw")
+    sc.set_defaults(func=cmd_stations_collect)
 
     daily = sub.add_parser("daily", help="run every collector once, each guarded (for a scheduler; nothing is scheduled)")
     daily.add_argument("--dry-run", action="store_true", help="print the steps without running them")

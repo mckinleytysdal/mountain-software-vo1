@@ -50,9 +50,16 @@ Status values: `todo`, `doing`, `blocked` (say why), `done`.
 | P5-02 | Route map coloured by relative exposure | M | P5-01 | done | [brief](phase-5/P5-02-route-map.md) |
 | P5-03 | Portfolio pack and v1 release | S | P5-01, P5-02, P4-03 | done | [brief](phase-5/P5-03-portfolio-pack.md) |
 | P5-04 | Baseline app on live data, every peak scored | M | P5-02 | done | [brief](phase-5/P5-04-baseline-app.md) |
+| P5-05 | The 11,000ers catalogue | M | P5-04 | todo | [brief](phase-5/P5-05-11000ers-catalogue.md) |
+
+## Phase 6: the mountain network (planned, D76)
+
+See [`phase-6/README.md`](phase-6/README.md): crawler framework, open-web sources, fact extraction,
+search, manual capture, time-decay hypotheses, Windy-inspired views. Briefs are written before each task.
 
 ## Needs McKinley (blocking or soon)
 
+- Merge the v1 branches (P1-01 to P5-04) into `main`, or say to keep building on the stack.
 - P1-02: which extra peaks (up to 2 per region). Feature built; adding a peak is a manifest entry (see `docs/needs-from-mckinley.md` item 7).
 - P1-04: turn the daily schedule on now (Windows) or wait for the Mini PC.
 - P3-01: own observation files are kept local (default, D62); say if they should be public.

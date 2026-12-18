@@ -731,3 +731,26 @@ the newest published run, one hour in six had no snowfall, so snow totals and M1
 ran about 17 % low (Athabasca 72 h: 14.5 cm before, 16.4 cm after). When the newest run lacks
 snowfall for an hour, the next-newest run published by `as_of` supplies it; other variables
 still come from the newest run. No look-ahead (tested). M1 version `m1-sx-transport-v6`.
+
+## Phase 6 planning (2026-12-18)
+
+**D76. The mountain network: scope and boundaries (planning interview with McKinley).**
+Purpose: a conditions database (snow and wind effect per peak, aspect and time) and a peak and
+route catalogue; the same extracted facts serve as research labels. Coverage first: the
+11,000ers and the terrain between them, peak list from McKinley's own 11,000ers site,
+coordinates from CGNDB checked against the DEM (P5-05, part of the first ship). Collection is
+automated and always on, from sources that allow it: open data, Avalanche Canada's API, weather
+models, stations, and websites whose terms and robots.txt allow crawling, at most one request
+per 5 s per site, faster cadence when a storm is forecast. Storage stays SQLite, adding FTS5 and
+sqlite-vec for search by meaning: the data is thousands of reports, one file keeps runs
+reproducible and testable on Windows, and statistics, time decay and later ML live in Python
+where the methods can be explained; the schema stays portable to PostGIS if scale requires.
+Extraction: the P3-02 rules first, then the local model, every fact tied to a quoted sentence,
+precision measured per method. Time decay is deferred: it is a hypothesis to test once there
+are labels, so every observation keeps its exact time and source and decay is a pluggable
+function. This moves a vector index and local-model extraction, out of scope in SPEC section
+8 for v1, into Phase 6 at McKinley's request. Not built: agents that log into McKinley's
+Facebook or Instagram accounts (Meta's terms forbid automated collection without permission,
+it would need his credentials, and it risks his accounts), and scrapers for sites whose terms
+forbid it (AllTrails, Mountain Project, Strava, Windy). Social posts he reads can be added by
+paste or one-click capture (P6-05). Windy review: `docs/research-log/2026-12-18-windy-review.md`.

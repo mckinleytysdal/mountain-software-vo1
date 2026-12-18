@@ -36,6 +36,8 @@ SURFACE_TYPES = (
     "powder", "wind_slab", "wind_crust", "sun_crust", "melt_freeze_crust", "corn", "wet", "ice",
     "rock", "scree", "firm", "mixed", "unknown",
 )
+QUOTE_MAX = 200  # characters of someone else's words kept as evidence, at most
+
 LANDFORMS = ("ridge", "couloir_gully", "basin_valley", "steep_face", "open_slope", "glacier", "summit", "col", "unknown")
 
 
@@ -209,6 +211,12 @@ def parse_observation(d: dict[str, Any]) -> Observation:
         raise ObservationError("forecast_issue is after observed_at: a forecast cannot be carried before it exists")
     if obs.source_type in ("other_report", "min_report") and not any(e.url for e in obs.evidence):
         raise ObservationError("someone else's report needs a link in evidence (store the link, not a copy)")
+    if obs.source_type in ("other_report", "min_report"):
+        for e in obs.evidence:
+            if e.text and len(e.text) > QUOTE_MAX:
+                raise ObservationError(
+                    f"a quote from someone else's report is {len(e.text)} characters; keep it to {QUOTE_MAX}"
+                )
     return obs
 
 

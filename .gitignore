@@ -36,3 +36,4 @@ data/processed/viewer.*
 
 # Own field observations written by the app form (P3-01): local unless McKinley decides otherwise.
 data/observations/own/
+data/observations/reports/

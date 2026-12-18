@@ -571,3 +571,16 @@ file's own line endings; if the manifest then fails to parse, the manifest is re
 for byte and the saved file is removed. The normal loader then loads it (other routes are
 skipped as unchanged). Editing and deleting routes stay out of scope. The manifest itself is
 committed, so a new entry shows up in `git status` for McKinley to commit or drop.
+
+**D65. Trip-report link register (P3-04).** Other people's reports are entered on the "Add an
+observation" page, second tab, and stored through the same checked path as own observations:
+one `other_report` observation per report, confidence `low` by default, trip date as
+observed time (precision "day"), publication date separate, the facts the reader extracted as
+ordinary observation fields, and one `link` evidence row with the URL, author and an optional
+quote. The schema now refuses a quote over 200 characters on any `other_report` or
+`min_report` evidence, so hand-written TOML files follow the same rule as the form, and
+refuses a non-http(s) link. A peak is required so every report counts in `mountain status`
+(summit-grid row, or the route row when a route is given). Files go to git-ignored
+`data/observations/reports/` with keys prefixed `report-`: without the prefix, a report and
+an own observation from the same day and peak would get the same key and one would overwrite
+the other in the database (caught while testing). No scraping and no automatic extraction.

@@ -108,9 +108,9 @@ def _slug(text: str) -> str:
     return re.sub(r"[^a-z0-9]+", "-", text.lower()).strip("-") or "no-peak"
 
 
-def next_path(folder: Path, observed_at: datetime, peak_id: str | None) -> tuple[str, Path]:
-    """``<local date>-<peak>-<n>``: the first n whose file does not exist yet."""
-    stem = f"{observed_at.astimezone(LOCAL_TZ).date().isoformat()}-{_slug(peak_id or 'no-peak')}"
+def next_path(folder: Path, observed_at: datetime, peak_id: str | None, prefix: str = "") -> tuple[str, Path]:
+    """``<prefix><local date>-<peak>-<n>``: the first n whose file does not exist yet."""
+    stem = f"{prefix}{observed_at.astimezone(LOCAL_TZ).date().isoformat()}-{_slug(peak_id or 'no-peak')}"
     n = 1
     while (folder / f"{stem}-{n}.toml").exists():
         n += 1
@@ -122,17 +122,18 @@ def check(fields: dict[str, Any]) -> Observation:
     return parse_observation(_clean(fields))
 
 
-def write_observation(fields: dict[str, Any], folder: Path = DEFAULT_FOLDER) -> Path:
+def write_observation(fields: dict[str, Any], folder: Path = DEFAULT_FOLDER, prefix: str = "") -> Path:
     """Check, write and re-read one observation. Returns the new file; writes nothing when a check fails.
 
     ``obs_key`` defaults to the file name stem. An existing file is never
-    overwritten: the next free number is used.
+    overwritten: the next free number is used. ``prefix`` keeps keys from
+    different folders apart (report links use ``report-``).
     """
     fields = _clean(fields)
     observed = fields.get("observed_at")
     if not isinstance(observed, datetime):
         raise ObservationError("missing required field 'observed_at' (a date and time with a time zone)")
-    key, path = next_path(Path(folder), observed, fields.get("peak_id"))
+    key, path = next_path(Path(folder), observed, fields.get("peak_id"), prefix)
     fields.setdefault("obs_key", key)
     parse_observation(fields)
     text = to_toml(fields)

@@ -10,7 +10,8 @@ v1 work is tracked in [`tasks/backlog.md`](../tasks/backlog.md); v1 done checks 
 |---|---|---|
 | 1 Foundation (P1-01 to P1-04) | Done | `uv run pytest -q`; `mountain status`, `mountain daily --dry-run` run live |
 | 2 Aggregation (P2-01 to P2-03) | Done | `uv run pytest -q` (261 passed, 3 skipped); live on the Windows PC: `mountain avcan forecasts` (3 peaks mapped), `mountain avcan min` (161 reports Dec 2025 to Feb 2026), `mountain stations collect` (3 stations), each rerun adds no rows |
-| 3 to 5 | Not started | |
+| 3 Input (P3-01 to P3-04) | Done | `uv run pytest -q` (335 passed, 3 skipped); forms checked in the app; `mountain labels propose` live: 165 candidates from 93 MIN reports |
+| 4 to 5 | Not started | |
 
 `mountain daily` now runs all four collectors. It is still not scheduled (`docs/minipc-setup.md`).
 

@@ -92,3 +92,27 @@ def test_add_route_page_renders(tmp_path):
     assert not at.exception
     at.button[0].click().run()
     assert any("choose a GPX file" in e.value for e in at.error)
+
+
+def test_report_link_form_refuses_missing_url_and_saves(tmp_path):
+    from mountain_software import db
+    from mountain_software.routes import DEFAULT_MANIFEST, load_all
+
+    db_path = tmp_path / "m.sqlite"
+    load_all(db.connect(db_path), DEFAULT_MANIFEST)
+    at = _app(db_path)
+    at.session_state["report_folder"] = str(tmp_path / "reports")
+    at.session_state["obs_folder"] = str(tmp_path / "own")
+    at.run()
+    at.sidebar.radio[0].set_value("Add an observation").run()
+    save = next(b for b in at.button if b.label == "Check and save the link")
+    save.click().run()
+    assert any("needs its link" in e.value for e in at.error)
+    at.text_input(key="l_url").set_value("https://example.org/report")
+    at.text_input(key="l_author").set_value("A. Climber")
+    at.text_area(key="l_summary").set_value("East side loaded above the col.")
+    at.selectbox(key="l_effect").set_value("loaded")
+    next(b for b in at.button if b.label == "Check and save the link").click().run()
+    assert not at.exception and any("Saved and loaded: report-" in m.value for m in at.success)
+    row = db.connect(db_path).execute("SELECT source_type, wind_effect, confidence FROM observations").fetchone()
+    assert tuple(row) == ("other_report", "loaded", "low")

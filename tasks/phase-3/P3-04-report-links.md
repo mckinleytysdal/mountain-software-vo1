@@ -17,11 +17,11 @@ Record other people's trip reports as links with date, author and hand-extracted
 
 ## Acceptance criteria
 
-- [ ] A report without a URL is refused.
-- [ ] Quotes over 200 characters are refused.
-- [ ] Stored rows show in `mountain status` counts.
-- [ ] `uv run pytest -q` passes; `tests/test_wording.py` passes.
-- [ ] Decisions recorded in `docs/decisions.md`; `docs/architecture.md` updated if a table, package or command was added.
+- [x] A report without a URL is refused.
+- [x] Quotes over 200 characters are refused.
+- [x] Stored rows show in `mountain status` counts.
+- [x] `uv run pytest -q` passes; `tests/test_wording.py` passes.
+- [x] Decisions recorded in `docs/decisions.md`; `docs/architecture.md` updated if a table, package or command was added.
 
 ## Verify
 

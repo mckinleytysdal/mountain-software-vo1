@@ -170,6 +170,59 @@ def _opt(where, label: str, options: tuple[str, ...], key: str) -> str | None:
 
 
 def page_add_observation(conn) -> None:
+    own, report = st.tabs(["My field observation", "Someone else's trip report (link)"])
+    with own:
+        _own_observation_form(conn)
+    with report:
+        _report_link_form(conn)
+
+
+def _report_link_form(conn) -> None:
+    from mountain_software.observations import report_links as rl
+    from mountain_software.observations import schema as sc
+
+    st.subheader("Record a trip report as a link")
+    st.write(
+        "Keep the link, the author, the trip date and the facts you read, in your own words. "
+        f"The report stays on its site: at most a {sc.QUOTE_MAX}-character quote is kept. Confidence starts at low."
+    )
+    folder = Path(st.session_state.get("report_folder", ROOT / "data/observations/reports"))
+    peaks = [r[0] for r in conn.execute("SELECT peak_id FROM peaks ORDER BY peak_id")]
+    if not peaks:
+        st.info("Load routes first (Run pipeline > Load routes), so the peaks are known.")
+        return
+    with st.form("report_link"):
+        url = st.text_input("Link to the report", key="l_url")
+        c1, c2, c3 = st.columns(3)
+        author = c1.text_input("Author (as published)", key="l_author")
+        trip_date = c2.date_input("Trip date (when they were out)", key="l_trip")
+        published = c3.date_input("Published (optional)", value=None, key="l_pub")
+        c1, c2 = st.columns(2)
+        peak = c1.selectbox("Peak", peaks, key="l_peak")
+        confidence = c2.selectbox("Confidence", sc.CONFIDENCE, index=2, key="l_conf")
+        summary = st.text_area("What the report says about wind and snow, in your words", key="l_summary")
+        c1, c2, c3 = st.columns(3)
+        wind_effect = c1.selectbox("Wind effect", sc.WIND_EFFECTS, index=len(sc.WIND_EFFECTS) - 1, key="l_effect")
+        landform = c2.selectbox("Landform", sc.LANDFORMS, index=len(sc.LANDFORMS) - 1, key="l_landform")
+        aspect = c3.number_input("Aspect degrees (optional)", value=None, min_value=0, max_value=360, key="l_aspect")
+        signs = st.multiselect("Signs of wind transport mentioned", sc.TRANSPORT_SIGNS, key="l_signs")
+        quote = st.text_input(f"Short quote (optional, at most {sc.QUOTE_MAX} characters)", key="l_quote")
+        submitted = st.form_submit_button("Check and save the link")
+    if not submitted:
+        return
+    try:
+        path = rl.add_report_link(
+            conn, folder, url=url, author=author, trip_date=trip_date, published=published, peak_id=peak,
+            summary=summary, quote=quote, confidence=confidence,
+            facts={"wind_effect": wind_effect, "landform": landform, "aspect_deg": aspect, "transport_signs": signs},
+        )
+    except sc.ObservationError as exc:
+        st.error(f"Not saved: {exc}")
+        return
+    st.success(f"Saved and loaded: {path.name}")
+
+
+def _own_observation_form(conn) -> None:
     from mountain_software.observations import form as of
     from mountain_software.observations import schema as sc
     from mountain_software.observations.store import store_observations

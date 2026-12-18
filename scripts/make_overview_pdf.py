@@ -96,7 +96,7 @@ story += [
     P("Does combining weather history, terrain from an elevation model (DEM), and dated human observations explain where "
       "wind <b>loads</b> snow and where it <b>scours</b> it on Canadian Rockies peaks better than the simple rule "
       "\"the slope facing away from the wind collects snow\"? The project is evidence synthesis and research. "
-      "It never produces safe/unsafe or go/no-go verdicts; its output is called <b>relative exposure to potential wind "
+      "It never gives a verdict on whether terrain may be entered; its output is called <b>relative exposure to potential wind "
       "loading</b>, always shown with evidence, data age, uncertainty and a link to the official Avalanche Canada forecast."),
     P("Study areas: three weather regimes. Columbia Icefield (Silverhorn route on Mount Athabasca), Lake Louise "
       "(McKinley's own North Victoria climb, 16 Oct 2026), and Burstall (Mount Sir Douglas West Ridge plus the "

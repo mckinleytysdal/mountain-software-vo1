@@ -441,3 +441,17 @@ round get cells without a manual step; discovery makes no calls when nothing is 
 'Continue'`, because 'Stop' would end the script on any stderr line in Windows PowerShell 5.1
 before the exit code is logged. The Windows Task Scheduler and systemd recipes are in
 `docs/minipc-setup.md`; a test checks that no code in `src/` or `scripts/` calls a scheduler.
+
+**D58. Fixes found while running Phase 1 on real data (2026-12-17).** (1) A collector run that
+stored rows and then crashed was logged as `failed, 0 rows` (seen live: a backfill stored
+1,728 rows, then Open-Meteo's single-runs API timed out). `RunLog.track(report)` now follows
+the collector's report while it fills, so the row records the rows already written and says
+`partial`; `mountain daily` steps get their `RunLog` and track their reports the same way, and
+a step that crashes after storing rows is `partial`, not `failed`. (2) The Explore page said
+"No weather in this window" when the window had only stitched archive weather; it now says the
+data age is unknown and why (`viewer.data.window_caption`). (3) The app said "safe to repeat",
+and the overview PDF script quoted the banned words while stating the rule; both are reworded
+and `tests/test_wording.py` now also covers `app/` and `scripts/`. (4) The app checklist showed
+"Exposure index on one peak" as done whatever the database held; it is now done only when a
+route has stored B0 and M1 results, and the route-points item no longer claims real-data checks
+passed.

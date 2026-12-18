@@ -222,3 +222,34 @@ def test_cli_status_prints_sources(tmp_path, capsys):
     assert "sources (last run)" in out
     for source_id in SEEDED:
         assert source_id in out
+
+
+class SingleRunsDown(FakeOpenMeteo):
+    """The fake API whose single-runs endpoint times out, like Open-Meteo on 2026-12-17."""
+
+    def __call__(self, url, params):
+        if url == om.SINGLE_RUNS_URL:
+            raise TimeoutError("Read timed out. (read timeout=60.0)")
+        return super().__call__(url, params)
+
+
+def test_crash_after_rows_were_written_is_partial_with_their_count(loaded, raw_dir):
+    # Regression: this run used to be logged as "failed, 0 rows" although the
+    # stitched archive rows were already stored.
+    col.discover_cells(loaded, FakeOpenMeteo(), raw_dir, sleep=NO_SLEEP)
+    with pytest.raises(om.OpenMeteoError, match="timed out"):
+        col.backfill(loaded, SingleRunsDown(), date(2026, 10, 14), date(2026, 10, 16), raw_dir=raw_dir, sleep=NO_SLEEP)
+    stored = loaded.execute("SELECT COUNT(*) FROM forecast_snapshots").fetchone()[0]
+    assert stored > 0
+    (r,) = runs(loaded)
+    assert r["status"] == "partial"
+    assert r["rows_written"] == stored
+    assert "timed out" in r["message"]
+
+
+def test_tracked_report_is_counted_once(conn):
+    report = col.Report(rows_written=7)
+    with logged_run(conn, "nrcan_mrdem30") as run:
+        run.track(report)
+        run.track(report)
+    assert runs(conn)[0]["rows_written"] == 7

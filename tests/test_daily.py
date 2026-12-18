@@ -17,7 +17,7 @@ def runs(conn):
 
 
 def fake_step(name, source_id, calls, rows=3, errors=(), raises=None):
-    def run(conn):
+    def run(conn, log):
         calls.append(name)
         if raises:
             raise raises
@@ -29,9 +29,9 @@ def fake_step(name, source_id, calls, rows=3, errors=(), raises=None):
 def all_faked(raw, calls):
     weather = dl.default_steps(fetch=FakeOpenMeteo(), raw_dir=raw)[0]
 
-    def counted(conn):
+    def counted(conn, log):
         calls.append("weather")
-        return weather.run(conn)
+        return weather.run(conn, log)
 
     return [
         dl.Step("weather", "open_meteo_hrdps", counted, "fake API"),
@@ -129,3 +129,17 @@ def test_daily_script_logs_to_the_ignored_folder():
     assert "data\\logs" in text and "daily.log" in text
     assert "'mountain', 'daily'" in text
     assert "-DryRun" in text or "$DryRun" in text
+
+
+
+def test_step_crash_keeps_rows_it_had_tracked(conn):
+    # Regression: a step that stored rows and then crashed was logged as "failed, 0 rows".
+    def half_done(conn, log):
+        report = log.track(SimpleNamespace(rows_written=0, errors=[], notes=[]))
+        report.rows_written = 12
+        raise TimeoutError("read timed out")
+
+    result = dl.run_daily(conn, [dl.Step("weather", "open_meteo_hrdps", half_done, "fake")], log=lambda s: None)
+    (r,) = runs(conn)
+    assert (r["status"], r["rows_written"]) == ("partial", 12)
+    assert result.steps[0].status == "partial" and result.exit_code == 1

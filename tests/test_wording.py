@@ -20,6 +20,9 @@ BANNED = re.compile(r"\b(safe|unsafe|no-go|go/no-go|safety rating)\b", re.IGNORE
 def _files():
     for pattern in (
         "src/**/*.py",
+        "app/**/*.py",
+        "scripts/*.py",
+        "scripts/*.ps1",
         "tests/**/*.py",
         "docs/**/*.md",
         "tasks/**/*.md",

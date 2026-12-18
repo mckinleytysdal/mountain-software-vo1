@@ -19,6 +19,23 @@ ROOT = Path(__file__).resolve().parents[3]
 LABELLED_WIND_EFFECTS = ("loaded", "scoured", "mixed", "none_seen")
 
 
+def window_caption(data_age_hours: float | None, stitched_fraction: float, hours_with_weather: int) -> str:
+    """One line on how old and how certain the weather behind a window is.
+
+    Three cases: no weather at all; weather that is all stitched archive
+    values (true issue time unknown, so its age cannot be stated); or weather
+    with a known newest run, whose age is shown.
+    """
+    if hours_with_weather <= 0:
+        return "No weather in this window."
+    if data_age_hours is None:
+        return (
+            f"Data age unknown: {hours_with_weather} h of weather, all from the stitched archive "
+            "(issue time not known, so not a true forecast)."
+        )
+    return f"Data age at window end: {data_age_hours:.0f} h · stitched-archive share {stitched_fraction:.0%}"
+
+
 def _q(conn: sqlite3.Connection, sql: str, args: tuple = ()) -> list[dict]:
     cur = conn.execute(sql, args)
     cols = [c[0] for c in cur.description]
@@ -181,14 +198,22 @@ def status_checks(main: sqlite3.Connection, weather_conn: sqlite3.Connection | N
     wx = {w["region_id"]: w for w in weather_summary(weather_conn or main)}
     obs = observations_summary(main)
     regions_with_weather = [r for r, w in wx.items() if w["rows"]]
+    scored = _q(
+        main,
+        """SELECT route_id, MAX(as_of_utc) AS newest FROM exposure_scores GROUP BY route_id
+           HAVING COUNT(DISTINCT method) = 2 ORDER BY route_id""",
+    )
     return [
         {"item": "Route points for all 4 tracks", "state": "done" if len(routes) == 4 else "partial",
-         "detail": f"{len(routes)} routes loaded; real-data checks pass"},
+         "detail": f"{len(routes)} of 4 routes loaded"
+         + ("" if len(routes) == 4 else " (third-party GPX files are not on this computer)")},
         {"item": "Weather collector and backfill", "state": "done" if len(regions_with_weather) == 3 else "partial",
          "detail": f"weather stored for: {', '.join(r.replace('_', ' ') for r in regions_with_weather) or 'none yet'}"},
         {"item": "DEM terrain features", "state": "done" if routes and all(r["landforms"] for r in routes.values()) else "partial",
          "detail": "slope, aspect, landform class, Sx for every route point"},
-        {"item": "Exposure index (B0 and M1) on one peak", "state": "done", "detail": "North Victoria"},
+        {"item": "Exposure index (B0 and M1) on one peak", "state": "done" if scored else "partial",
+         "detail": ", ".join(f"{r['route_id']} (newest window ends {r['newest']})" for r in scored)
+         or "no B0/M1 results stored in this database yet (Explore a route > Save, or mountain exposure run)"},
         {"item": "10 labelled field observations", "state": "blocked" if obs["labelled"] < 10 else "done",
          "detail": f"{obs['labelled']} labelled of {obs['total']} stored"},
         {"item": "Test: does M1 beat the aspect-only rule?", "state": "blocked",

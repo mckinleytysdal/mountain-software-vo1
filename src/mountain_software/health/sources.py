@@ -35,12 +35,29 @@ class RunLog:
     rows_written: int = 0
     errors: list[str] = field(default_factory=list)
     notes: list[str] = field(default_factory=list)
+    tracked: list[Any] = field(default_factory=list)
 
     def from_report(self, report: Any) -> None:
-        """Copy rows, errors and notes from a collector ``Report``."""
+        """Copy rows, errors and notes from a finished collector ``Report``."""
         self.rows_written += int(getattr(report, "rows_written", 0) or 0)
         self.errors += list(getattr(report, "errors", []) or [])
         self.notes += list(getattr(report, "notes", []) or [])
+
+    def track(self, report: Any) -> Any:
+        """Follow a ``Report`` while it fills; its counts are read when the run ends.
+
+        This is how a run that crashes halfway still records the rows it had
+        already written (status ``partial``, not ``failed`` with 0 rows).
+        Returns the report, for chaining.
+        """
+        if not any(r is report for r in self.tracked):
+            self.tracked.append(report)
+        return report
+
+    def _absorb_tracked(self) -> None:
+        for report in self.tracked:
+            self.from_report(report)
+        self.tracked = []
 
     @property
     def status(self) -> str:
@@ -74,16 +91,20 @@ def logged_run(
 ) -> Iterator[RunLog]:
     """Record exactly one ``source_runs`` row for the code inside the block.
 
-    On an exception the row says ``failed`` with the error text, and the
-    exception is raised again so callers still see it.
+    On an exception the row records the error text and the exception is
+    raised again so callers still see it. The status is ``partial`` when a
+    tracked report (``run.track``) shows rows already written, else ``failed``.
     """
     run = RunLog(source_id, label, clock())
     try:
         yield run
     except BaseException as exc:
+        run._absorb_tracked()
         run.errors.append(f"{type(exc).__name__}: {exc}")
-        _write(conn, run, "failed", run.message(), clock())
+        # partial when rows were stored before the error, failed when none were
+        _write(conn, run, run.status, run.message(), clock())
         raise
+    run._absorb_tracked()
     _write(conn, run, run.status, run.message(), clock())
 
 

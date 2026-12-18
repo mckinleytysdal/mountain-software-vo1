@@ -126,8 +126,7 @@ def page_explore(conn) -> None:
     pts["loading"] = [p.m1_loading for p in res.points]
     pts["scour"] = [p.m1_scour for p in res.points]
     pts["b0_leeward_fraction"] = [p.b0_leeward_fraction for p in res.points]
-    st.caption(f"Data age at window end: {res.data_age_hours:.0f} h · stitched-archive share {res.stitched_fraction:.0%}"
-               if res.data_age_hours is not None else "No weather in this window.")
+    st.caption(vd.window_caption(res.data_age_hours, res.stitched_fraction, max((p.hours_used for p in res.points), default=0)))
     if pts["index"].isna().all():
         st.warning("No result for this window: no hour had wind above the threshold with snow available, so points cannot be ranked.")
     wx = pd.DataFrame(vd.window_weather(conn, route, as_of.strftime("%Y-%m-%dT%H:%M:%SZ")))
@@ -181,7 +180,7 @@ def run_cmd(args: list[str]) -> tuple[int, str]:
 
 def page_run(db_path: str) -> None:
     st.header("Run pipeline")
-    st.write("Each button runs one step and shows its output. Every step is safe to repeat: it adds no duplicate rows.")
+    st.write("Each button runs one step and shows its output. Every step is idempotent: rerunning it adds no duplicate rows.")
     for label, cmd in STEPS:
         if st.button(label, key=f"run_{label}"):
             args = [sys.executable, "-m", "pytest", "-q"] if cmd is None else [sys.executable, "-m", "mountain_software.cli", "--db", db_path, *cmd]

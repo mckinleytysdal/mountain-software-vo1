@@ -20,11 +20,13 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
-from .health.sources import logged_run
+from .health.sources import RunLog, logged_run
 
-# A step gets the open database and returns a collector-style report
-# (rows_written, errors, notes), or None.
-StepFn = Callable[[sqlite3.Connection], Any]
+# A step gets the open database and its RunLog, and returns a collector-style
+# report (rows_written, errors, notes), or None. A step that fills a report
+# while it works should ``run.track`` it first, so rows written before a crash
+# are still counted.
+StepFn = Callable[[sqlite3.Connection, RunLog], Any]
 
 
 @dataclass(frozen=True)
@@ -56,16 +58,13 @@ class DailyResult:
 def weather_step(fetch: Callable | None = None, raw_dir: Path = Path("data/raw")) -> StepFn:
     """Find cells for any new route or peak points (no calls when none are new), then store the newest run."""
 
-    def run(conn: sqlite3.Connection):
+    def run(conn: sqlite3.Connection, log: RunLog):
         from .weather import collector, openmeteo
 
         f = fetch or openmeteo.http_fetcher()
-        report = collector.discover_cells(conn, f, raw_dir)
-        latest = collector.collect_latest(conn, f, raw_dir, log_run=False)
-        latest.rows_written += report.rows_written
-        latest.notes = report.notes + latest.notes
-        latest.errors = report.errors + latest.errors
-        return latest
+        log.track(collector.discover_cells(conn, f, raw_dir))
+        collector.collect_latest(conn, f, raw_dir, log_run=False, report=log.track(collector.Report()))
+        return None
 
     return run
 
@@ -93,12 +92,13 @@ def run_daily(conn: sqlite3.Connection, steps: list[Step], log: Callable[[str], 
         run = None
         try:
             with logged_run(conn, step.source_id, f"daily: {step.name}") as run:
-                report = step.run(conn)
+                report = step.run(conn, run)
                 if report is not None:
-                    run.from_report(report)
+                    run.track(report)
             status = run.status
         except Exception as exc:  # guarded: one failing source never stops the others
-            status = "failed"
+            # partial when the step had stored rows before it failed (see RunLog.track)
+            status = run.status if run is not None else "failed"
             if run is None:
                 log(f"   could not start: {exc}")
         msg = run.message() if run is not None else ""

@@ -441,6 +441,7 @@ def collect_latest(
     model: str = om.MODEL,
     sleep: Callable[[float], None] = time.sleep,
     log_run: bool = True,
+    report: Report | None = None,
 ) -> Report:
     """Daily job: store the newest published run for every cell.
 
@@ -449,12 +450,14 @@ def collect_latest(
     This is what the Mini PC will run on a schedule. No schedule is set up.
     Every call writes one ``source_runs`` row (ok, partial or failed), unless
     ``log_run`` is False because the caller logs the run itself (``mountain daily``).
+    ``report`` lets that caller pass in the report it tracks, so rows written
+    before a crash are still counted.
     """
+    report = report if report is not None else Report()
     if not log_run:
-        return _collect_latest(conn, fetch, raw_dir, now, region_ids, model, sleep)
+        return _collect_latest(conn, fetch, raw_dir, now, region_ids, model, sleep, report)
     with logged_run(conn, SOURCE_ID, "weather collect latest") as run:
-        report = _collect_latest(conn, fetch, raw_dir, now, region_ids, model, sleep)
-        run.from_report(report)
+        _collect_latest(conn, fetch, raw_dir, now, region_ids, model, sleep, run.track(report))
     return report
 
 
@@ -466,9 +469,9 @@ def _collect_latest(
     region_ids: list[str] | None,
     model: str,
     sleep: Callable[[float], None],
+    report: Report,
 ) -> Report:
     now = now or datetime.now(UTC)
-    report = Report()
     cells = cells_for(conn, region_ids, model)
     if not cells:
         report.notes.append("no weather cells yet: load routes and run cell discovery first")
@@ -514,11 +517,12 @@ def backfill(
     Every call writes one ``source_runs`` row (ok, partial or failed).
     """
     label = f"weather backfill {start.isoformat()}..{end.isoformat()}" + (f" {','.join(region_ids)}" if region_ids else "")
+    report = Report()
     with logged_run(conn, SOURCE_ID, label) as run:
-        report = _backfill(
-            conn, fetch, start, end, region_ids, raw_dir, run_hours, include_stitched, include_runs, runs_from, model, sleep
+        _backfill(
+            conn, fetch, start, end, region_ids, raw_dir, run_hours, include_stitched, include_runs, runs_from, model,
+            sleep, run.track(report),
         )
-        run.from_report(report)
     return report
 
 
@@ -535,8 +539,8 @@ def _backfill(
     runs_from: date | None,
     model: str,
     sleep: Callable[[float], None],
+    report: Report,
 ) -> Report:
-    report = Report()
     cells = cells_for(conn, region_ids, model)
     if not cells:
         report.notes.append("no weather cells for these regions: load routes and run cell discovery first")

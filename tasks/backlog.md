@@ -30,7 +30,7 @@ Status values: `todo`, `doing`, `blocked` (say why), `done`.
 |---|---|---|---|---|---|
 | P3-01 | Field observation form in the app | M | P1-02 | done | [brief](phase-3/P3-01-observation-form.md) |
 | P3-02 | MIN wind-loading label candidates and review | L | P2-02, P3-01 | done | [brief](phase-3/P3-02-min-label-review.md) |
-| P3-03 | Add a route from the app | S | P1-02 | todo | [brief](phase-3/P3-03-add-route-upload.md) |
+| P3-03 | Add a route from the app | S | P1-02 | done | [brief](phase-3/P3-03-add-route-upload.md) |
 | P3-04 | Trip-report link register | S | P3-01 | todo | [brief](phase-3/P3-04-report-links.md) |
 
 ## Phase 4: Interpretation

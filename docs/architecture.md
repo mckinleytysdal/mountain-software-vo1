@@ -32,6 +32,7 @@ is committed.
 | `daily.py` | `mountain daily`: every collector once, in order, each guarded, one `source_runs` row per step; `scripts/daily.ps1` wraps it for Task Scheduler (not scheduled) | built (P1-04) |
 | `db.py` | connection, numbered `MIGRATIONS` (13 so far) | built |
 | `gpx.py`, `geo.py`, `sampling.py`, `routes.py` | GPX parse, thin, 250 m route points, manifest load | built (Module 1) |
+| `route_upload.py` | add a route from an uploaded GPX: check, fingerprint, save to a git-ignored folder, append to the manifest, load (app page Add a route) | built (P3-03) |
 | `weather/` | Open-Meteo client, cell discovery, collector, backfill | built (Module 2) |
 | `terrain/` | DEM window read, slope/aspect/curvature/TPI/Sx, landform map | built (Module 3) |
 | `exposure/` | B0 baseline, M1 index, report, daily scan | built (Module 4) |

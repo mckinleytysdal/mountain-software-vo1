@@ -19,11 +19,11 @@ Upload a GPX file in the app and have it stored, recorded in the manifest and lo
 
 ## Acceptance criteria
 
-- [ ] Uploaded third-party files land in the ignored folder (hygiene test still passes).
-- [ ] The manifest entry parses and loads (test with a synthetic GPX from `tests/gpx_factory.py`).
-- [ ] Duplicate upload of the same file (same SHA-256) is refused.
-- [ ] `uv run pytest -q` passes; `tests/test_wording.py` passes.
-- [ ] Decisions recorded in `docs/decisions.md`; `docs/architecture.md` updated if a table, package or command was added.
+- [x] Uploaded third-party files land in the ignored folder (hygiene test still passes).
+- [x] The manifest entry parses and loads (test with a synthetic GPX from `tests/gpx_factory.py`).
+- [x] Duplicate upload of the same file (same SHA-256) is refused.
+- [x] `uv run pytest -q` passes; `tests/test_wording.py` passes.
+- [x] Decisions recorded in `docs/decisions.md`; `docs/architecture.md` updated if a table, package or command was added.
 
 ## Verify
 

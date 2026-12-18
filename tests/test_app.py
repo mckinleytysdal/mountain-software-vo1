@@ -78,3 +78,17 @@ def test_label_review_page_on_empty_database(tmp_path):
     at = _app(tmp_path / "empty.sqlite").run()
     at.sidebar.radio[0].set_value("Review labels").run()
     assert not at.exception
+
+
+def test_add_route_page_renders(tmp_path):
+    # File upload widgets cannot be driven by AppTest; the upload logic is tested in test_route_upload.py.
+    from mountain_software import db
+    from mountain_software.routes import DEFAULT_MANIFEST, load_all
+
+    db_path = tmp_path / "m.sqlite"
+    load_all(db.connect(db_path), DEFAULT_MANIFEST)
+    at = _app(db_path).run()
+    at.sidebar.radio[0].set_value("Add a route").run()
+    assert not at.exception
+    at.button[0].click().run()
+    assert any("choose a GPX file" in e.value for e in at.error)

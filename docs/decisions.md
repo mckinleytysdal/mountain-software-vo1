@@ -557,3 +557,17 @@ else "hour". First live run (2026-12-18): 165 candidates from 93 of 161 reports;
 candidates from 21 reports within 2 km of a scored point, 128 region-level. Known limits:
 keywords cannot tell a buried old wind slab from new loading, or which aspect was loaded; the
 reviewer must. Region-level candidates are context, not labels for a specific point.
+
+**D64. Route upload: check first, fingerprint, never committed (P3-03).** The app's "Add a
+route" page hands the file bytes to `route_upload.add_route`, which parses and processes the
+track in memory first, then refuses a reused route_id, an unknown region or peak, and any file
+whose SHA-256 matches a manifest track on disk or a `route_sources` row (the same file
+uploaded twice, under any name). The file is saved as `<route_id>_<first 8 hash chars>.gpx`
+in `data/routes/third_party/` or `data/routes/own/`; both are git-ignored, and the manifest
+entry always says `redistribution_allowed = false` and `committed_to_repo = false`, so an
+upload can only become public by a deliberate manifest edit plus a `.gitignore` exception
+(the D46 process). The block is appended as text so the manifest's comments survive, in the
+file's own line endings; if the manifest then fails to parse, the manifest is restored byte
+for byte and the saved file is removed. The normal loader then loads it (other routes are
+skipped as unchanged). Editing and deleting routes stay out of scope. The manifest itself is
+committed, so a new entry shows up in `git status` for McKinley to commit or drop.

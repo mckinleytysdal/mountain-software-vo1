@@ -308,6 +308,53 @@ def page_review_labels(conn) -> None:
         st.rerun()
 
 
+def page_add_route(conn) -> None:
+    from mountain_software import route_upload as ru
+
+    st.header("Add a route from a GPX file")
+    st.write(
+        "Upload a track. It is checked, saved to a git-ignored folder, added to the route manifest "
+        "(never marked for committing) and loaded. The same file twice is refused by its fingerprint."
+    )
+    manifest = Path(st.session_state.get("manifest_path", ROOT / "data/routes/manifest.toml"))
+    regions = [r[0] for r in conn.execute("SELECT region_id FROM regions ORDER BY region_id")]
+    peaks = [r[0] for r in conn.execute("SELECT peak_id FROM peaks ORDER BY peak_id")]
+    if not regions:
+        st.info("Load routes first (Run pipeline > Load routes), so regions and peaks are known.")
+        return
+    with st.form("add_route"):
+        upload = st.file_uploader("GPX file", type=["gpx"], key="r_file")
+        name = st.text_input("Route name", key="r_name")
+        c1, c2, c3 = st.columns(3)
+        region = c1.selectbox("Region", regions, key="r_region")
+        peak = c2.selectbox("Peak", ("none", *peaks), key="r_peak")
+        shape = c3.selectbox("Shape", ru.ROUTE_SHAPES, key="r_shape")
+        kind = st.radio("Whose track", ("third_party", "own"), horizontal=True, key="r_kind",
+                        format_func=lambda k: "someone else's (CalTopo, AllTrails, a guidebook...)" if k == "third_party"
+                        else "my own recording")
+        source = st.text_input("Source (site or device)", key="r_source")
+        url = st.text_input("Source link (optional)", key="r_url")
+        terms = st.text_area("Terms note (what you may do with this track)", key="r_terms",
+                             value="Reference geometry only. Do not redistribute or commit.")
+        submitted = st.form_submit_button("Check and add")
+    if not submitted:
+        return
+    if upload is None:
+        st.error("Not added: choose a GPX file.")
+        return
+    try:
+        r = ru.add_route(upload.getvalue(), name=name, region_id=region, peak_id=None if peak == "none" else peak,
+                         route_shape=shape, source_kind=kind, source=source, source_url=url, terms_note=terms,
+                         manifest_path=manifest, conn=conn)
+    except (ru.UploadError, ValueError) as exc:
+        st.error(f"Not added: {exc}")
+        return
+    t = r.processed
+    st.success(f"Added and loaded route '{r.route_id}': {t.distance_m / 1000:.2f} km, "
+               f"+{t.gain_gpx_m:,.0f} m (GPX elevations), {len(t.route_points)} route points.")
+    st.caption(f"Saved as {r.file.name}. Next: Run pipeline > Weather cells and Terrain features for it.")
+
+
 STEPS = [
     ("Load routes", ["routes", "load"]),
     ("Weather cells", ["weather", "cells"]),
@@ -339,13 +386,14 @@ def page_run(db_path: str) -> None:
 def main() -> None:
     st.title("Mountain Software")
     db_path, conn = pick_db()
-    page = st.sidebar.radio("Page", ["Where we are", "What I think and why", "Explore a route", "Add an observation", "Review labels", "Every decision", "Run pipeline"])
+    page = st.sidebar.radio("Page", ["Where we are", "What I think and why", "Explore a route", "Add an observation", "Review labels", "Add a route", "Every decision", "Run pipeline"])
     {
         "Where we are": lambda: page_status(conn),
         "What I think and why": lambda: page_findings(conn),
         "Explore a route": lambda: page_explore(conn),
         "Add an observation": lambda: page_add_observation(conn),
         "Review labels": lambda: page_review_labels(conn),
+        "Add a route": lambda: page_add_route(conn),
         "Every decision": lambda: page_decisions(conn),
         "Run pipeline": lambda: page_run(db_path),
     }[page]()

@@ -632,3 +632,23 @@ official forecast issue time and the number of caveats. No column combines value
 score, so the table cannot be read as a ranking of conditions. Missing values print as
 "missing" and each row lists what is missing (weather, data age, official forecast). Data
 age is in every row because two rows built on data of different ages are not comparable.
+
+**D69. B0 vs M1 harness: exposure computed as of each label, honest when labels are few
+(P4-03).** `mountain evaluate` takes reviewed observations labelled `loaded` (1) or
+`scoured` (0) within 300 m of a route point, and computes B0 and M1 for that route as of the
+observation time rounded down to the hour, with `route_exposure` (only runs published by then).
+Computing per label instead of reading stored runs makes look-ahead impossible by
+construction (tested: changing every run issued after the label changes nothing). `mixed` and
+`none_seen` are counted, not scored; drafts are left out. Scored values: M1 relative index
+within the run (0..1, so a stormy and a calm day are comparable) and B0 fraction of hours
+leeward. ROC AUC needs no cut-off; balanced accuracy uses a cut-off chosen on the training side
+only. Paired bootstrap, 1,000 resamples, seed 20261218, 90 % percentile intervals, plus the
+share of resamples where M1 beats B0. Splits: chronological by whole local days, about 30 %
+latest labels as test, with a 3-day embargo after the cut (a 72 h window reaches back across
+it); and leave one region out, so Sir Douglas and FHR (both `burstall`) are always on one side.
+B0 and M1 have no fitted weights, so "training" only sets the balanced-accuracy cut-off. NumPy
+only, no scikit-learn. Under 10 usable labels the note says "not enough labels (n)" and still
+lists every count. First live run (2026-12-18): not enough labels (0); 77 drafts await review.
+Finding: the 37 MIN candidates within 2 km of a scored point are all more than 300 m from a
+route point (nearest 691 m) and summit grids have no B0/M1 run, so accepted MIN labels would
+all be unusable today. Not changed silently; listed in the backlog for McKinley's choice.

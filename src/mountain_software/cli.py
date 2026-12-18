@@ -330,6 +330,15 @@ def cmd_conditions_compare(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_evaluate(args: argparse.Namespace) -> int:
+    from .evaluation import report as er
+
+    e = er.evaluate(db.connect(args.db))
+    path = er.write(e, Path(args.out_dir))
+    print(f"== B0 vs M1: {e.status}; {e.usable} usable labels; report {path}")
+    return 0
+
+
 def cmd_daily(args: argparse.Namespace) -> int:
     from .daily import default_steps, describe, run_daily
 
@@ -455,6 +464,10 @@ def build_parser() -> argparse.ArgumentParser:
     cc.add_argument("--as-of", help="UTC time, e.g. 2026-11-09T18:00Z (default: now)")
     cc.add_argument("--json", action="store_true")
     cc.set_defaults(func=cmd_conditions_compare)
+
+    ev = sub.add_parser("evaluate", help="score B0 and M1 against reviewed labels; write a research-log note")
+    ev.add_argument("--out-dir", default="docs/research-log")
+    ev.set_defaults(func=cmd_evaluate)
 
     daily = sub.add_parser("daily", help="run every collector once, each guarded (for a scheduler; nothing is scheduled)")
     daily.add_argument("--dry-run", action="store_true", help="print the steps without running them")

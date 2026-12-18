@@ -22,12 +22,12 @@ Answer the research question as honestly as the labels allow: compare B0 and M1 
 
 ## Acceptance criteria
 
-- [ ] Splits never put Sir Douglas and FHR on different sides (test).
-- [ ] No label is scored with exposure computed from data after the observation (test).
-- [ ] Bootstrap is reproducible with a fixed seed.
-- [ ] With 3 fixture labels the report says 'not enough labels (3)'.
-- [ ] `uv run pytest -q` passes; `tests/test_wording.py` passes.
-- [ ] Decisions recorded in `docs/decisions.md`; `docs/architecture.md` updated if a table, package or command was added.
+- [x] Splits never put Sir Douglas and FHR on different sides (test).
+- [x] No label is scored with exposure computed from data after the observation (test).
+- [x] Bootstrap is reproducible with a fixed seed.
+- [x] With 3 fixture labels the report says 'not enough labels (3)'.
+- [x] `uv run pytest -q` passes; `tests/test_wording.py` passes.
+- [x] Decisions recorded in `docs/decisions.md`; `docs/architecture.md` updated if a table, package or command was added.
 
 ## Verify
 

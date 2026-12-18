@@ -39,7 +39,7 @@ Status values: `todo`, `doing`, `blocked` (say why), `done`.
 |---|---|---|---|---|---|
 | P4-01 | Conditions summary per peak | M | P1-02, P2-01 | done | [brief](phase-4/P4-01-conditions-summary.md) |
 | P4-02 | Plain-language conditions brief (template-based) | M | P4-01 | done | [brief](phase-4/P4-02-conditions-brief.md) |
-| P4-03 | B0 vs M1 scoring harness | L | P3-02 | todo | [brief](phase-4/P4-03-b0-m1-scoring.md) |
+| P4-03 | B0 vs M1 scoring harness | L | P3-02 | done | [brief](phase-4/P4-03-b0-m1-scoring.md) |
 | P4-04 | Cross-peak and cross-region comparison | S | P4-01 | done | [brief](phase-4/P4-04-cross-peak-view.md) |
 
 ## Phase 5: App v1 and portfolio
@@ -56,6 +56,11 @@ Status values: `todo`, `doing`, `blocked` (say why), `done`.
 - P1-04: turn the daily schedule on now (Windows) or wait for the Mini PC.
 - P3-01: own observation files are kept local (default, D62); say if they should be public.
 - Labels: review MIN candidates in the app (page Review labels; 37 candidates from 21 reports are within 2 km of a scored point) and enter field observations with `wind_effect`; the scoring harness needs at least 10 reviewed labels.
+
+- P4-03 finding: MIN labels cannot be scored yet. The harness scores a label at a route point within 300 m
+  (the observation link distance); the nearest MIN candidates are 691 m from a route point and 806 m from a
+  summit-grid point, and summit grids have no B0/M1 run. Choose: score summit-grid points too (needs Sx for
+  peak points), allow a larger distance for MIN labels, or rely on field labels (D69).
 
 ## Ideas (not scheduled)
 

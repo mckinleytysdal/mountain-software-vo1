@@ -44,7 +44,7 @@ is committed.
 | `avcan/` | Avalanche Canada: `client.py` (raw bytes saved, injectable fetch), `areas.py` (pure point-in-polygon, peak mapping by summit-grid majority), `forecasts.py` (`mountain avcan forecasts`), `min.py` (`mountain avcan min`: 31-day windows, pages, region boxes + 10 km, wind fields only) | built (P2-01, P2-02) |
 | `labels/` | `rules.py` (text and ticked-field rules, negation per clause), `match.py` (nearest route or summit-grid point within 2 km), `candidates.py` (propose, review, stats), `promote.py` (accepted labels to observations); `mountain labels propose/stats/promote`, app page Review labels | built (P3-02) |
 | `conditions/` | `summary.py`: per-peak summary as known at a time (`mountain conditions summary`), no look-ahead; `brief.py`: template brief, every sentence with evidence (`mountain conditions brief`); `compare.py`: every peak side by side (`mountain conditions compare`) | built (P4-01, P4-02, P4-04) |
-| `evaluation/` | splits, B0 vs M1 scoring, bootstrap, report | planned (P4-03) |
+| `evaluation/` | `dataset.py` (labels joined to B0/M1 computed as of the observation), `splits.py` (chronological with embargo, leave one region out), `score.py` (AUC, balanced accuracy, paired bootstrap), `report.py` (`mountain evaluate` writes `docs/research-log/<date>-b0-vs-m1.md`) | built (P4-03) |
 
 ## Tables
 

@@ -318,6 +318,18 @@ def cmd_conditions_brief(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_conditions_compare(args: argparse.Namespace) -> int:
+    import json
+
+    from .conditions.compare import compare, render
+
+    as_of = _as_of(args.as_of)
+    rows = compare(db.connect(args.db), as_of)
+    print(json.dumps([r.as_dict() for r in rows], indent=2) if args.json
+          else render(rows, as_of.strftime("%Y-%m-%dT%H:%M:%SZ")))
+    return 0
+
+
 def cmd_daily(args: argparse.Namespace) -> int:
     from .daily import default_steps, describe, run_daily
 
@@ -439,6 +451,10 @@ def build_parser() -> argparse.ArgumentParser:
     cb.add_argument("--as-of", help="UTC time, e.g. 2026-11-09T18:00Z (default: now)")
     cb.add_argument("--json", action="store_true")
     cb.set_defaults(func=cmd_conditions_brief)
+    cc = cond.add_parser("compare", help="every peak side by side for one time (not ranked)")
+    cc.add_argument("--as-of", help="UTC time, e.g. 2026-11-09T18:00Z (default: now)")
+    cc.add_argument("--json", action="store_true")
+    cc.set_defaults(func=cmd_conditions_compare)
 
     daily = sub.add_parser("daily", help="run every collector once, each guarded (for a scheduler; nothing is scheduled)")
     daily.add_argument("--dry-run", action="store_true", help="print the steps without running them")

@@ -17,10 +17,10 @@ Compare all peaks and regions for one as-of time in one table, to see where the 
 
 ## Acceptance criteria
 
-- [ ] Every peak appears even with missing data (marked).
-- [ ] Sorted by region then peak, never by a 'score' that reads like a ranking of conditions.
-- [ ] `uv run pytest -q` passes; `tests/test_wording.py` passes.
-- [ ] Decisions recorded in `docs/decisions.md`; `docs/architecture.md` updated if a table, package or command was added.
+- [x] Every peak appears even with missing data (marked).
+- [x] Sorted by region then peak, never by a 'score' that reads like a ranking of conditions.
+- [x] `uv run pytest -q` passes; `tests/test_wording.py` passes.
+- [x] Decisions recorded in `docs/decisions.md`; `docs/architecture.md` updated if a table, package or command was added.
 
 ## Verify
 

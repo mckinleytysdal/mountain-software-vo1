@@ -623,3 +623,12 @@ sentence describes when wind can move snow; it never says what a slope will do. 
 situations (calm, storm with wind, missing data); a test reaches every template branch and
 checks every sentence for evidence and every brief for the banned words plus the bare verb
 and "danger rating".
+
+**D68. Cross-peak table: side by side, never ranked (P4-04).** `mountain conditions compare`
+runs the P4-01 summary for every peak at one as-of time and prints one row per peak, sorted
+by region and then peak id, whatever the values: 72 h model snowfall, hours of ridge-top wind
+above the transport threshold out of the hours known, prevailing wind direction, data age,
+official forecast issue time and the number of caveats. No column combines values into a
+score, so the table cannot be read as a ranking of conditions. Missing values print as
+"missing" and each row lists what is missing (weather, data age, official forecast). Data
+age is in every row because two rows built on data of different ages are not comparable.

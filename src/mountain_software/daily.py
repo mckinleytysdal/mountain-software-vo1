@@ -82,6 +82,26 @@ def avcan_step(fetch: Callable | None = None, raw_dir: Path = Path("data/raw/avc
     return run
 
 
+MIN_LOOKBACK_DAYS = 7
+
+
+def min_step(fetch: Callable | None = None, raw_dir: Path = Path("data/raw/min")) -> StepFn:
+    """MIN reports observed in the last 7 days (reports are often posted a few days late)."""
+
+    def run(conn: sqlite3.Connection, log: RunLog):
+        from datetime import UTC, datetime, timedelta
+
+        from .avcan import min as mn
+        from .avcan.client import http_fetch
+
+        today = datetime.now(UTC).date()
+        mn.collect(conn, fetch or http_fetch, today - timedelta(days=MIN_LOOKBACK_DAYS), today, raw_dir,
+                   report=log.track(mn.Report()), log_run=False)
+        return None
+
+    return run
+
+
 def default_steps(
     fetch: Callable | None = None, raw_dir: Path = Path("data/raw"), avcan_fetch: Callable | None = None
 ) -> list[Step]:
@@ -91,7 +111,8 @@ def default_steps(
              "cell discovery for new points, then the newest HRDPS run for every cell"),
         Step("avalanche forecasts", "avcan_forecasts", avcan_step(avcan_fetch, raw_dir / "avcan"),
              "official forecast areas and current forecasts (links and times only); map peaks to areas"),
-        Step("MIN reports", "avcan_min", None, "built in task P2-02"),
+        Step("MIN reports", "avcan_min", min_step(avcan_fetch, raw_dir / "min"),
+             f"Mountain Information Network reports observed in the last {MIN_LOOKBACK_DAYS} days, inside our regions"),
         Step("ridge-top stations", "avcan_stations", None, "built in task P2-03"),
     ]
 

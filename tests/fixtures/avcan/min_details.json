@@ -1,0 +1,176 @@
+{
+ "fixture-0001": {
+  "submissionID": "fixture-0001",
+  "username": "fixture-user-1",
+  "title": "Fixture report 1",
+  "submissionDatetime": "2025-12-30T03:31:17Z",
+  "datetime": "2025-12-29T07:00:00.000Z",
+  "location": {
+   "latitude": 50.742,
+   "longitude": -115.319
+  },
+  "imageCount": 0,
+  "observations": {
+   "quick": {
+    "weather": [
+     "windy"
+    ],
+    "snowConditions": [
+     "crusty",
+     "windAffected"
+    ]
+   },
+   "snowpack": {
+    "siteAspect": [
+     "W"
+    ],
+    "surfaceConditions": [
+     "crust"
+    ]
+   }
+  }
+ },
+ "fixture-0002": {
+  "submissionID": "fixture-0002",
+  "username": "fixture-user-2",
+  "title": "Fixture report 2",
+  "submissionDatetime": "2025-12-28T23:09:05Z",
+  "datetime": "2025-12-28T16:00:00.000Z",
+  "location": {
+   "latitude": 50.72,
+   "longitude": -115.237
+  },
+  "imageCount": 4,
+  "observations": {
+   "quick": {
+    "weather": [
+     "cold",
+     "sunny"
+    ],
+    "snowConditions": [
+     "deepPowder",
+     "powder",
+     "windAffected"
+    ]
+   },
+   "avalanche": {
+    "windExposure": "crossLoadedSlope",
+    "startZoneAspect": [
+     "W"
+    ]
+   }
+  }
+ },
+ "fixture-0003": {
+  "submissionID": "fixture-0003",
+  "username": "fixture-user-3",
+  "title": "Fixture report 3",
+  "submissionDatetime": "2025-12-27T02:04:32Z",
+  "datetime": "2025-12-26T07:00:00.000Z",
+  "location": {
+   "latitude": 51.421,
+   "longitude": -116.333
+  },
+  "imageCount": 0,
+  "observations": {
+   "quick": {
+    "weather": [
+     "warm",
+     "cloudy"
+    ],
+    "snowConditions": [
+     "powder"
+    ]
+   },
+   "snowpack": {
+    "siteAspect": [
+     "NW"
+    ],
+    "surfaceConditions": [
+     "newSnow"
+    ]
+   }
+  }
+ },
+ "fixture-0004": {
+  "submissionID": "fixture-0004",
+  "username": "fixture-user-4",
+  "title": "Fixture report 4",
+  "submissionDatetime": "2026-01-01T15:30:42Z",
+  "datetime": "2025-12-31T07:00:00.000Z",
+  "location": {
+   "latitude": 50.711,
+   "longitude": -115.233
+  },
+  "imageCount": 2,
+  "observations": {
+   "quick": {
+    "weather": [
+     "warm",
+     "sunny"
+    ],
+    "snowConditions": [
+     "wet",
+     "heavy"
+    ]
+   },
+   "snowpack": {
+    "siteAspect": [
+     "E"
+    ]
+   }
+  }
+ },
+ "fixture-0005": {
+  "submissionID": "fixture-0005",
+  "username": "fixture-user-5",
+  "title": "Fixture report 5",
+  "submissionDatetime": "2025-12-31T01:06:54Z",
+  "datetime": "2025-12-30T19:00:00.000Z",
+  "location": {
+   "latitude": 51.43,
+   "longitude": -116.327
+  },
+  "imageCount": 0,
+  "observations": {
+   "quick": {
+    "weather": [
+     "windy"
+    ],
+    "snowConditions": [
+     "powder"
+    ]
+   },
+   "snowpack": {
+    "siteAspect": [
+     "NW"
+    ]
+   }
+  }
+ },
+ "fixture-0006": {
+  "submissionID": "fixture-0006",
+  "username": "fixture-user-6",
+  "title": "Fixture report 6",
+  "submissionDatetime": "2026-01-02T06:44:07Z",
+  "datetime": "2026-01-01T07:00:00.000Z",
+  "location": {
+   "latitude": 52.19,
+   "longitude": -117.156
+  },
+  "imageCount": 6,
+  "observations": {
+   "quick": {
+    "weather": [
+     "warm",
+     "sunny"
+    ],
+    "snowConditions": [
+     "windAffected",
+     "crusty",
+     "powder"
+    ]
+   }
+  }
+ }
+}

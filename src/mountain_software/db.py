@@ -465,6 +465,30 @@ MIGRATIONS: list[str] = [
         mapped_utc       TEXT NOT NULL
     );
     """,
+    # 12: P2-02, Mountain Information Network reports near our regions
+    """
+    -- Public field reports. Observed time (when the person was out) and
+    -- published time (when they submitted it) are separate UTC fields. No free
+    -- text and no photo links: those stay in the raw file (data/raw/min/).
+    CREATE TABLE min_submissions (
+        submission_id    TEXT PRIMARY KEY,
+        observed_utc     TEXT NOT NULL,
+        published_utc    TEXT,
+        lat              REAL NOT NULL,
+        lon              REAL NOT NULL,
+        region_id        TEXT NOT NULL REFERENCES regions(region_id),
+        title            TEXT NOT NULL,
+        url              TEXT NOT NULL,
+        author           TEXT,
+        obs_types        TEXT NOT NULL,
+        wind_json        TEXT NOT NULL,
+        image_count      INTEGER NOT NULL DEFAULT 0,
+        raw_path         TEXT NOT NULL,
+        fetched_utc      TEXT NOT NULL,
+        method_version   TEXT NOT NULL
+    );
+    CREATE INDEX min_submissions_region_time ON min_submissions (region_id, observed_utc);
+    """,
 ]
 
 

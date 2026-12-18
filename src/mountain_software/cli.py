@@ -213,6 +213,26 @@ def cmd_avcan_forecasts(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_avcan_min(args: argparse.Namespace) -> int:
+    from .avcan import min as mn
+    from .avcan.client import http_fetch
+
+    conn = db.connect(args.db)
+    since = date.fromisoformat(args.since)
+    until = date.fromisoformat(args.until) if args.until else datetime.now(UTC).date()
+    report = mn.collect(conn, http_fetch, since, until, Path(args.raw_dir), refresh=args.refresh)
+    print(f"== MIN reports {since}..{until}: {report.windows} windows, {report.requests} requests")
+    print(f"   {report.seen} reports seen, {report.kept} inside our regions, {report.details_fetched} details fetched, "
+          f"{report.rows_written} rows written")
+    for region_id, n, newest in conn.execute(
+        "SELECT region_id, COUNT(*), MAX(observed_utc) FROM min_submissions GROUP BY region_id ORDER BY region_id"
+    ):
+        print(f"   {region_id:12s} {n:5d} stored, newest observed {newest}")
+    for note in report.notes:
+        print(f"   note: {note}")
+    return 0
+
+
 def cmd_daily(args: argparse.Namespace) -> int:
     from .daily import default_steps, describe, run_daily
 
@@ -303,6 +323,12 @@ def build_parser() -> argparse.ArgumentParser:
     af = avcan.add_parser("forecasts", help="fetch forecast areas and current forecasts; map peaks to areas")
     af.add_argument("--raw-dir", default="data/raw/avcan")
     af.set_defaults(func=cmd_avcan_forecasts)
+    am = avcan.add_parser("min", help="Mountain Information Network reports inside our regions (31-day windows)")
+    am.add_argument("--since", required=True, help="first observation day YYYY-MM-DD")
+    am.add_argument("--until", help="last observation day YYYY-MM-DD (default: today UTC)")
+    am.add_argument("--raw-dir", default="data/raw/min")
+    am.add_argument("--refresh", action="store_true", help="fetch details again for reports already stored")
+    am.set_defaults(func=cmd_avcan_min)
 
     daily = sub.add_parser("daily", help="run every collector once, each guarded (for a scheduler; nothing is scheduled)")
     daily.add_argument("--dry-run", action="store_true", help="print the steps without running them")

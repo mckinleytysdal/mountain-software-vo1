@@ -482,3 +482,23 @@ Windows PC on 2026-12-18 (cloud sessions are blocked, this one was local); it ke
 study-area polygons (about 100 KB, not simplified so boundary tests stay real) and their 3
 products stripped to ids, link, owner, times and title. `mountain daily` now runs this as its
 second step.
+
+**D60. MIN reports: region boxes, wind fields only, no text (P2-02).** `mountain avcan min
+--since ... [--until ...]` reads `/min/en/submissions` in 31-day windows (the API refuses
+longer ranges) and follows its pages (`pagesize=200`). A report is kept when its location is
+inside a region's bounding box (route points and summit-grid points) grown by 10 km; the box
+is a simple first cut, so a report in a neighbouring valley inside that box is kept. For kept
+reports the detail endpoint gives `submissionDatetime`, stored as `published_utc` next to
+`observed_utc` (the list's `datetime`). Stored per report: id, the two times, location,
+region, title, public link, author handle, observation types, a whitelist of wind-related
+fields as JSON, photo count, raw path (migration 12). Free text and photo links stay in the
+raw detail file in `data/raw/min/`; P3-02 reads them there for evidence quotes. Details are
+fetched only for reports not yet stored, so a rerun costs one request per page and adds no
+rows (`--refresh` fetches them again). `mountain daily` reads the last 7 days of
+observations, because reports are often posted days late. Fixtures were captured in a local
+session on 2026-12-18 from December 2025: 6 reports near the peaks and 2 far away, with
+synthetic ids (`fixture-NNNN`), handles and titles, coordinates rounded to 0.001 degrees, and
+only the whitelisted wind fields; a hygiene test checks for photo links, account ids and
+comments. Live run the same day: 2,148 reports from December 2025 to February 2026, 161 inside
+our regions (Burstall 52, Icefield 29, Lake Louise 80), 89 of them with a wind field. The
+2026-27 season so far returned only 1 report Canada-wide since 1 November.

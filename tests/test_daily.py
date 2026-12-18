@@ -87,14 +87,14 @@ def test_unbuilt_steps_are_listed_not_run(conn, tmp_path):
     assert [s.source_id for s in steps] == ["open_meteo_hrdps", "avcan_forecasts", "avcan_min", "avcan_stations"]
     lines = []
     result = dl.run_daily(conn, steps, log=lines.append)
-    assert [s.status for s in result.steps] == ["ok", "ok", "not built", "not built"]
+    assert [s.status for s in result.steps] == ["ok", "ok", "ok", "not built"]
     assert (tmp_path / "avcan").is_dir()  # raw AvCan responses go under the daily raw folder
     assert result.exit_code == 0
     assert any("not built yet" in x for x in lines)
     # No cells yet: the weather step is ok with a note, and still logged once.
     r = runs(conn)[0]
     assert r["source_id"] == "open_meteo_hrdps" and r["status"] == "ok" and "no weather cells yet" in r["message"]
-    assert [x["source_id"] for x in runs(conn)] == ["open_meteo_hrdps", "avcan_forecasts"]
+    assert [x["source_id"] for x in runs(conn)] == ["open_meteo_hrdps", "avcan_forecasts", "avcan_min"]
 
 
 def test_dry_run_lists_steps_and_writes_nothing(tmp_path, capsys):

@@ -22,12 +22,12 @@ Store public Mountain Information Network reports for the three regions, with lo
 
 ## Acceptance criteria
 
-- [ ] A 90-day range makes 3 requests (31-day windows), tested with a fake fetch.
-- [ ] Submissions outside the regions are dropped; inside ones keep region_id.
-- [ ] Rerun adds no duplicates; observed and published times are separate.
-- [ ] No personal data in committed fixtures (hygiene test checks for photo URLs).
-- [ ] `uv run pytest -q` passes; `tests/test_wording.py` passes.
-- [ ] Decisions recorded in `docs/decisions.md`; `docs/architecture.md` updated if a table, package or command was added.
+- [x] A 90-day range makes 3 requests (31-day windows), tested with a fake fetch.
+- [x] Submissions outside the regions are dropped; inside ones keep region_id.
+- [x] Rerun adds no duplicates; observed and published times are separate.
+- [x] No personal data in committed fixtures (hygiene test checks for photo URLs).
+- [x] `uv run pytest -q` passes; `tests/test_wording.py` passes.
+- [x] Decisions recorded in `docs/decisions.md`; `docs/architecture.md` updated if a table, package or command was added.
 
 ## Verify
 

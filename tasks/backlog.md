@@ -21,7 +21,7 @@ Status values: `todo`, `doing`, `blocked` (say why), `done`.
 | ID | Task | Size | Depends on | Status | Brief |
 |---|---|---|---|---|---|
 | P2-01 | Avalanche Canada forecasts and areas | L | P1-03 | done | [brief](phase-2/P2-01-avcan-forecasts.md) |
-| P2-02 | MIN report ingestion | L | P2-01 | todo | [brief](phase-2/P2-02-min-ingestion.md) |
+| P2-02 | MIN report ingestion | L | P2-01 | done | [brief](phase-2/P2-02-min-ingestion.md) |
 | P2-03 | Ridge-top stations as a regular source | S | P1-03 | todo | [brief](phase-2/P2-03-stations-as-source.md) |
 
 ## Phase 3: Input
@@ -54,7 +54,6 @@ Status values: `todo`, `doing`, `blocked` (say why), `done`.
 
 - P1-02: which extra peaks (up to 2 per region). Feature built; adding a peak is a manifest entry (see `docs/needs-from-mckinley.md` item 7).
 - P1-04: turn the daily schedule on now (Windows) or wait for the Mini PC.
-- P2-02: MIN fixtures must be captured on the Windows PC (the API is blocked from cloud sessions). Forecast fixtures for P2-01 are done.
 - P3-01: commit own observation files publicly, or keep them local.
 - Field season: enter observations with `wind_effect`; the scoring harness needs at least 10 reviewed labels.
 

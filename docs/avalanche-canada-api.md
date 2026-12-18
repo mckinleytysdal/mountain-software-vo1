@@ -61,3 +61,30 @@ recomputed from the GeoJSON, not hard-coded.
   imitates the danger scale for our own output. If official danger ratings
   are shown, show them as Avalanche Canada's, with their link.
 - Raw forecast data is not committed to the public repository.
+
+## Field names seen on the live API (2026-12-18, used by `src/mountain_software/avcan/`)
+
+Status changed: built in tasks P2-01 (forecasts, areas) and P2-02 (MIN).
+
+**Forecasts.** `/forecasts/en/products` is a list of products: `id` (report id + `_` + area
+id), `url` (public forecast page), `type` (`avalancheforecast`), `area.id`, `owner.display`,
+and `report` with `dateIssued`, `validUntil` (ISO times, with or without milliseconds, `Z`),
+`timezone`, `title`, plus the forecast text and ratings we do not store. `/forecasts/en/areas`
+is a FeatureCollection whose features have `id` (the same hash as `area.id`), `bbox`,
+`properties.centroid` and a MultiPolygon; it has no titles. `/forecasts/en/metadata` gives
+`area.name` per `area.id`. 23 products and 23 areas on 2026-12-18.
+
+**MIN.** `/min/en/submissions?fromdate=YYYY-MM-DD&todate=YYYY-MM-DD&pagesize=N&page=P`.
+`fromdate` is required; a range over 31 days returns HTTP 400 ("the date range can't exceed
+31 days"); `pagesize` (lower case) works up to at least 200, `page` starts at 1. The answer
+is `{itemCount, page, pageSize, totalPages, items: {data: [...]}}`. A list item has `id`,
+`title`, `datetime` (observation time), `username`, `userID`, `location.latitude/longitude`,
+`region`, `observations` (counts per type: quick, weather, snowpack, avalanche, incident),
+`imageCount`, `tags`. `/min/en/submissions/{id}` adds `submissionDatetime` (publication
+time), `images` (photo links) and the observation fields. Wind-related fields stored:
+`quick.weather` (`windy`), `quick.snowConditions` (`windAffected`),
+`quick.climbingWindConditions`, `weather.windSpeed`, `weather.windDirection`,
+`weather.blowingSnow`, `avalanche.windExposure` (`leeSlope`, `crossLoadedSlope`, ...),
+`avalanche.startZoneAspect`, `snowpack.siteAspect`, `snowpack.surfaceConditions`. The public
+page of a report is `https://avalanche.ca/mountain-information-network/submissions/{id}`
+(the route exists on the site; its content is rendered in the browser).

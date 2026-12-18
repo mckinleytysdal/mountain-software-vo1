@@ -70,6 +70,27 @@ def route_detail(conn, routes: list[str]) -> None:
         st.success(f"Saved {n} rows (B0 and M1) for {as_of:%Y-%m-%d %H:%M} UTC.")
 
 
+def exposure_map(conn, peak: str, run: dict | None) -> None:
+    from mountain_software.viewer import route_map as rm
+
+    st.subheader("Map")
+    points = rm.map_points(conn, run["route_id"], run["as_of_utc"]) if run else []
+    points += rm.summit_points(conn, peak)
+    if not points:
+        st.info("No points to map yet.")
+        return
+    st.pydeck_chart(rm.deck(points))
+    swatches = " ".join(
+        f'<span style="display:inline-block;width:14px;height:14px;background:{c};border:1px solid #17212b;'
+        f'vertical-align:middle"></span> {label}' for c, label in zip(rm.PALETTE, rm.QUINTILE_LABELS)
+    )
+    st.markdown(f"**{rm.LEGEND}:** {swatches} "
+                f'<span style="display:inline-block;width:14px;height:14px;background:{rm.NO_RANK};'
+                f'border:1px solid #17212b;vertical-align:middle"></span> no rank', unsafe_allow_html=True)
+    st.caption("Base map: CARTO via Streamlit. Colours step from light teal to deep purple and avoid the avalanche "
+               "danger-scale colours. Hover a point for its elevation, aspect, landform, M1, B0 and data age.")
+
+
 def peak_page(conn) -> None:
     from mountain_software.conditions.brief import render_brief
     from mountain_software.conditions.summary import hourly, summarise
@@ -125,6 +146,7 @@ def peak_page(conn) -> None:
         st.dataframe(pd.DataFrame(s.top_points), hide_index=True)
     else:
         st.info("No stored exposure run for this peak's routes ending by this time. Score one below and save it.")
+    exposure_map(conn, peak, s.exposure_run)
     with st.expander(f"Summary and its {len(s.caveats)} caveats (raw)"):
         st.json(s.as_dict())
     routes = vd.route_ids(conn, peak)

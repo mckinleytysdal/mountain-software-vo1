@@ -18,10 +18,10 @@ Show route and peak points on a terrain map coloured by relative exposure, with 
 
 ## Acceptance criteria
 
-- [ ] A test checks the palette contains no green, yellow, orange, red or black.
-- [ ] Legend text matches the wording rule exactly.
-- [ ] `uv run pytest -q` passes; `tests/test_wording.py` passes.
-- [ ] Decisions recorded in `docs/decisions.md`; `docs/architecture.md` updated if a table, package or command was added.
+- [x] A test checks the palette contains no green, yellow, orange, red or black.
+- [x] Legend text matches the wording rule exactly.
+- [x] `uv run pytest -q` passes; `tests/test_wording.py` passes.
+- [x] Decisions recorded in `docs/decisions.md`; `docs/architecture.md` updated if a table, package or command was added.
 
 ## Verify
 

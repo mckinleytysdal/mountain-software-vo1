@@ -671,3 +671,15 @@ daily dry run. Every page ends with the same footer (wording, Avalanche Canada l
 licences). An empty database shows "This database is empty" with the first steps. The old
 entry `app/streamlit_app.py` stays as a three-line shim so the earlier command still works.
 Charts keep the purple-blue ramp (D27); no danger-scale colours.
+
+**D71. Exposure map: rank fifths in teal to purple (P5-02).** The Peak page maps the route
+points of the stored exposure run (and the peak's summit-grid points, unranked) with pydeck,
+which ships with Streamlit, on Streamlit's default CARTO base map (no token, no new
+dependency). Colour = the fifth of the M1 rank within the route and window: five steps from
+light teal (#cfeae8) through blue to deep purple (#4a1f7a); unranked points are pale
+grey-blue. A test classifies each colour by hue, saturation and value and fails on any green,
+yellow, orange, red or black family, so the palette cannot pass for the danger scale. The
+legend reads exactly "relative exposure to potential wind loading (rank within this route and
+window)". The tooltip shows point id, elevation, aspect, landform, M1, B0, rank fifth and data
+age. A topographic base layer (contours or hillshade) is McKinley's idea in the backlog and
+still needs a decision on tiles and licence; it is not built here.

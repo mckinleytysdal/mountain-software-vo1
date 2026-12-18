@@ -38,7 +38,7 @@ is committed.
 | `exposure/` | B0 baseline, M1 index, report, daily scan | built (Module 4) |
 | `observations/` | TOML schema, validation, store, nearest route point; `form.py` writes a checked TOML file from the app's "Add an observation" page (P3-01); `report_links.py` records other people's trip reports as link + hand-extracted facts (P3-04) | built |
 | `validation/` | ridge-top stations: model check (`compare`) and routine collection (`collect`, `freshness`; `mountain stations collect`, shown in `mountain status`) | built (P2-03 made it a daily source) |
-| `viewer/` | data queries for the app and the static viewer page | built |
+| `viewer/` | data queries for the app and the static viewer page; `route_map.py`: points coloured by M1 rank quintile, palette check, pydeck map (P5-02) | built |
 | `app/` (not a package) | Streamlit app: `Home.py`, `common.py` (database choice kept across pages, page setup, footer), `pages/1_Overview` .. `6_Decisions`; pages read only through `src/` functions; `streamlit_app.py` is a shim to `Home.py` | built (P5-01) |
 | `catalogue/` | summit-point peaks: summit grid (`peaks.py`), manifest peak checks; loaded by `mountain routes load` | built (P1-02) |
 | `health/` | coverage and freshness (`coverage.py`: `mountain status`), source registry and run log (`sources.py`), range checks (`quality.py`) | built (P1-01, P1-03) |

@@ -143,3 +143,11 @@ def test_old_entry_point_still_runs(tmp_path):
     at.session_state["db"] = str(tmp_path / "e.sqlite")
     at.run()
     assert not at.exception and any("This database is empty" in i.value for i in at.info)
+
+
+def test_peak_page_has_map_and_exact_legend(fixture_db):
+    from mountain_software.viewer.route_map import LEGEND
+
+    at = _app(fixture_db, "2_Peak.py")
+    assert any(LEGEND in m.value for m in at.markdown)
+    assert len(at.get("deck_gl_json_chart")) == 1

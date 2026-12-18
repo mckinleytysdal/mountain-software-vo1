@@ -33,3 +33,6 @@ data/routes/own/*.gpx
 !data/routes/own/north_victoria_2026-10-16_strava.gpx
 # Viewer build outputs
 data/processed/viewer.*
+
+# Own field observations written by the app form (P3-01): local unless McKinley decides otherwise.
+data/observations/own/

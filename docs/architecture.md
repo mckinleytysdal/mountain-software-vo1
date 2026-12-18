@@ -35,7 +35,7 @@ is committed.
 | `weather/` | Open-Meteo client, cell discovery, collector, backfill | built (Module 2) |
 | `terrain/` | DEM window read, slope/aspect/curvature/TPI/Sx, landform map | built (Module 3) |
 | `exposure/` | B0 baseline, M1 index, report, daily scan | built (Module 4) |
-| `observations/` | TOML schema, validation, store, nearest route point | built (Module 5) |
+| `observations/` | TOML schema, validation, store, nearest route point; `form.py` writes a checked TOML file from the app's "Add an observation" page (P3-01) | built |
 | `validation/` | ridge-top stations: model check (`compare`) and routine collection (`collect`, `freshness`; `mountain stations collect`, shown in `mountain status`) | built (P2-03 made it a daily source) |
 | `viewer/` | data queries for the app and the static viewer page | built |
 | `catalogue/` | summit-point peaks: summit grid (`peaks.py`), manifest peak checks; loaded by `mountain routes load` | built (P1-02) |

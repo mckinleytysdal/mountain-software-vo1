@@ -20,11 +20,11 @@ McKinley enters a field observation in the app instead of editing TOML by hand; 
 
 ## Acceptance criteria
 
-- [ ] A form round trip (dict to TOML to `parse_observation`) keeps every field (test).
-- [ ] Invalid input (no time zone, unknown landform) is refused with a clear message (test).
-- [ ] The written file loads with `uv run mountain obs load <file>`.
-- [ ] `uv run pytest -q` passes; `tests/test_wording.py` passes.
-- [ ] Decisions recorded in `docs/decisions.md`; `docs/architecture.md` updated if a table, package or command was added.
+- [x] A form round trip (dict to TOML to `parse_observation`) keeps every field (test).
+- [x] Invalid input (no time zone, unknown landform) is refused with a clear message (test).
+- [x] The written file loads with `uv run mountain obs load <file>`.
+- [x] `uv run pytest -q` passes; `tests/test_wording.py` passes.
+- [x] Decisions recorded in `docs/decisions.md`; `docs/architecture.md` updated if a table, package or command was added.
 
 ## Verify
 

@@ -53,6 +53,8 @@ Only things Claude cannot do or decide alone. Newest at the bottom.
    Done 2026-12-18: Claude ran `scripts/capture_avcan_fixtures.py` in a session on the Windows
    PC and committed the trimmed forecast and MIN fixtures (`tests/fixtures/avcan/`).
 9. **Daily schedule** (P1-04): turn it on on the Windows PC now, or wait for the Mini PC.
-10. **Own observation files** (P3-01): commit them publicly or keep them local (default local).
+10. **Own observation files** (P3-01): commit them publicly or keep them local. Built with the default:
+    the form writes to git-ignored `data/observations/own/`. To publish them later, remove that line
+    from `.gitignore` (D62).
 11. **Labels**: the B0 vs M1 comparison needs at least 10 reviewed `wind_effect` labels, from
     field entries or reviewed MIN reports.

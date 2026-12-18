@@ -515,3 +515,21 @@ reports before fetching. `mountain status` gains a stations section with the new
 measurement, age and 7-day row count per station, marked STALE past the same 36 h limit as
 the weather; `mountain status --json` is unchanged (route rows only). No schema change:
 migration 8 already had `stations` and `station_obs`.
+
+## Phase 3: Input (2026-12-18)
+
+**D62. Observation form: validate first, write once, keep local (P3-01).** The app's "Add an
+observation" page fills a dict, and `observations/form.py` checks it with the same
+`parse_observation` the loader uses, writes one `[[observations]]` TOML file, reads the text
+back and checks it again, then the app loads it with `store_observations`. A failed check
+writes nothing and shows the schema's message ("landform: 'cliff' is not one of ridge, ...").
+Files are named `<local date>-<peak>-<n>.toml`; opening with mode `x` means an existing file is
+never overwritten. Python reads TOML but has no writer, so `to_toml` writes the small subset
+the schema uses (a JSON string is a valid TOML basic string); no new dependency. Own files go
+to git-ignored `data/observations/own/`: that is the brief's default while McKinley has not
+said they may be public, and it is undone by removing one `.gitignore` line. Times are entered
+as a local date and clock time with a named zone (default America/Edmonton), so the offset
+comes from tzdata, not from the user. While testing, the December 2026 offset came out as
+-06:00, not -07:00: Alberta moved to permanent UTC-6 ("Alberta Time") on 1 November 2026
+(alberta.ca), and tzdata 2026f has it. The template's "MST is -07:00" note now says so. Older
+records keep their own offsets, so nothing stored changes.

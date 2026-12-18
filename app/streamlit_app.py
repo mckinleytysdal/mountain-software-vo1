@@ -163,6 +163,99 @@ def page_decisions(conn) -> None:
             st.markdown(d["text"])
 
 
+def _opt(where, label: str, options: tuple[str, ...], key: str) -> str | None:
+    """A dropdown whose first choice is 'not recorded' (left out of the file)."""
+    v = where.selectbox(label, ("not recorded", *options), key=key)
+    return None if v == "not recorded" else v
+
+
+def page_add_observation(conn) -> None:
+    from mountain_software.observations import form as of
+    from mountain_software.observations import schema as sc
+    from mountain_software.observations.store import store_observations
+
+    st.header("Add a field observation")
+    st.write(
+        "What you saw, where and when. Fill what you know and leave the rest. The form checks every field the same "
+        "way `mountain obs load` does, writes one TOML file and loads it. Log negatives too (nothing seen)."
+    )
+    folder = Path(st.session_state.get("obs_folder", ROOT / "data/observations/own"))
+    st.caption(f"Files go to `{folder}` (kept off GitHub). Observations are your own notes, not verified data.")
+    peaks = [r[0] for r in conn.execute("SELECT peak_id FROM peaks ORDER BY peak_id")]
+    routes = [r[0] for r in conn.execute("SELECT route_id FROM routes ORDER BY route_id")]
+    with st.form("observation"):
+        st.subheader("The main label")
+        wind_effect = st.radio("Wind effect you saw", sc.WIND_EFFECTS, index=len(sc.WIND_EFFECTS) - 1,
+                               horizontal=True, key="f_wind_effect",
+                               help="loaded: new drifts, slabs, pillows. scoured: snow stripped, hard or rocky surface.")
+        sentence = st.text_area("One or two plain sentences: what, where, how much", key="f_sentence")
+        st.subheader("When and who")
+        c1, c2, c3 = st.columns(3)
+        day = c1.date_input("Date", key="f_day")
+        clock = c2.time_input("Time", key="f_time", step=300)
+        tz_name = c3.selectbox("Time zone", ("America/Edmonton", "America/Vancouver", "UTC"), key="f_tz",
+                               help="America/Edmonton picks MST, MDT or Alberta Time for that date.")
+        c1, c2, c3 = st.columns(3)
+        time_precision = c1.selectbox("How exact is the time", sc.TIME_PRECISION, key="f_tp")
+        confidence = c2.selectbox("Confidence", sc.CONFIDENCE, index=1, key="f_conf")
+        observer = c3.text_input("Observer", value="McKinley Tysdal", key="f_observer")
+        source_type = st.selectbox("Source", ("own_field", "own_trip_report", "photo"), key="f_source")
+        st.subheader("Where")
+        c1, c2 = st.columns(2)
+        peak_id = c1.selectbox("Peak", ("none", *peaks), key="f_peak")
+        route_id = c2.selectbox("Route", ("none", *routes), key="f_route")
+        c1, c2, c3 = st.columns(3)
+        lat = c1.number_input("Latitude (optional)", value=None, min_value=-90.0, max_value=90.0, format="%.5f", key="f_lat")
+        lon = c2.number_input("Longitude (optional)", value=None, min_value=-180.0, max_value=180.0, format="%.5f", key="f_lon")
+        elev = c3.number_input("Elevation m (optional)", value=None, min_value=0, max_value=5000, key="f_elev")
+        c1, c2 = st.columns(2)
+        landform = c1.selectbox("Landform", sc.LANDFORMS, index=len(sc.LANDFORMS) - 1, key="f_landform")
+        aspect = c2.number_input("Slope aspect, degrees (0 = N, optional)", value=None, min_value=0, max_value=360, key="f_aspect")
+        location_note = st.text_input("Location note (optional)", key="f_locnote")
+        st.subheader("Wind and snow")
+        c1, c2, c3, c4 = st.columns(4)
+        wind_speed = c1.number_input("Wind km/h", value=None, min_value=0.0, max_value=250.0, key="f_wspd")
+        wind_from = c2.number_input("Wind FROM, degrees", value=None, min_value=0, max_value=360, key="f_wdir")
+        wind_method = _opt(c3, "Measured or estimated", sc.WIND_METHODS, "f_wmethod")
+        wind_kind = _opt(c4, "Sustained or gust", sc.WIND_KINDS, "f_wkind")
+        c1, c2, c3 = st.columns(3)
+        surface = c1.selectbox("Surface", sc.SURFACE_TYPES, index=len(sc.SURFACE_TYPES) - 1, key="f_surface")
+        penetration = c2.number_input("Penetration cm", value=None, min_value=0, max_value=300, key="f_pen")
+        new_snow = c3.number_input("New snow cm", value=None, min_value=0, max_value=500, key="f_new")
+        signs = st.multiselect("Signs of wind transport", sc.TRANSPORT_SIGNS, key="f_signs")
+        air_temp = st.number_input("Air temperature C (shaded, optional)", value=None, min_value=-60.0, max_value=40.0, key="f_temp")
+        c1, c2 = st.columns(2)
+        avalanche = c1.selectbox("Avalanches", ("not recorded", "none seen", "seen"), key="f_aval")
+        negative = c2.checkbox("This is a negative observation (looked, nothing notable)", key="f_neg")
+        quote = st.text_area("Your exact notes, if any (kept word for word as evidence)", key="f_quote")
+        submitted = st.form_submit_button("Check and save")
+    if not submitted:
+        return
+    try:
+        fields = {
+            "source_type": source_type, "observer": observer.strip(),
+            "observed_at": of.local_time(day, clock, tz_name), "time_precision": time_precision,
+            "confidence": confidence, "sentence": sentence.strip(),
+            "peak_id": None if peak_id == "none" else peak_id, "route_id": None if route_id == "none" else route_id,
+            "lat": lat, "lon": lon, "elev_m": elev, "landform": landform, "aspect_deg": aspect,
+            "location_note": location_note.strip(), "wind_speed_kmh": wind_speed, "wind_from_deg": wind_from,
+            "wind_method": wind_method, "wind_kind": wind_kind, "air_temp_c": air_temp, "surface_type": surface,
+            "penetration_cm": penetration, "new_snow_cm": new_snow, "transport_signs": signs,
+            "wind_effect": wind_effect, "is_negative": negative,
+            "avalanche_seen": {"none seen": False, "seen": True}.get(avalanche),
+            "evidence": [{"kind": "quote", "text": quote.strip(), "author": observer.strip()}] if quote.strip() else [],
+        }
+        if (lat is None) != (lon is None):
+            raise sc.ObservationError("give both latitude and longitude, or neither")
+        path = of.write_observation(fields, folder)
+        n = store_observations(conn, sc.load_file(path))
+    except sc.ObservationError as exc:
+        st.error(f"Not saved: {exc}")
+        return
+    st.success(f"Saved and loaded {n} observation: {path.name}")
+    st.code(path.read_text(encoding="utf-8"), language="toml")
+
+
 STEPS = [
     ("Load routes", ["routes", "load"]),
     ("Weather cells", ["weather", "cells"]),
@@ -194,11 +287,12 @@ def page_run(db_path: str) -> None:
 def main() -> None:
     st.title("Mountain Software")
     db_path, conn = pick_db()
-    page = st.sidebar.radio("Page", ["Where we are", "What I think and why", "Explore a route", "Every decision", "Run pipeline"])
+    page = st.sidebar.radio("Page", ["Where we are", "What I think and why", "Explore a route", "Add an observation", "Every decision", "Run pipeline"])
     {
         "Where we are": lambda: page_status(conn),
         "What I think and why": lambda: page_findings(conn),
         "Explore a route": lambda: page_explore(conn),
+        "Add an observation": lambda: page_add_observation(conn),
         "Every decision": lambda: page_decisions(conn),
         "Run pipeline": lambda: page_run(db_path),
     }[page]()

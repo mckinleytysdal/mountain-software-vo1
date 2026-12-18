@@ -1,7 +1,7 @@
 # Field observation template. Copy this block once per observation into a
 # file in data/observations/ and fill what you know. Leave a line out (or
 # comment it) when you do not know it. Times need a time zone: MDT is -06:00,
-# MST is -07:00. Load with: uv run mountain obs load data/observations/<file>.toml
+# MST is -07:00. From 1 November 2026 Alberta stays on -06:00 all year (Alberta Time). Load with: uv run mountain obs load data/observations/<file>.toml
 #
 # Log negatives too ("stable, nothing seen"), with is_negative = true.
 

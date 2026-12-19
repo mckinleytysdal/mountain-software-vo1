@@ -1,0 +1,85 @@
+# Websites the crawler may read (P6-01, decision D78). The crawler refuses any source that is
+# not here with `allowed = true` and a `terms_checked` date. Before adding a source: read its
+# terms and robots.txt, write what they say below, and keep to it.
+#
+# What is stored from any source: link, date, author as published, location, and facts
+# extracted by the P3-02 phrase rules with at most a 200-character evidence quote. Never
+# copies of text or photos. Raw pages stay in git-ignored data/raw/web/<source_id>/.
+
+[[sources]]
+source_id = "web_mcr"
+name = "Mountain Conditions Report (ACMG guides' field reports)"
+base_url = "https://mountainconditions.ca"
+adapter = "mcr"
+allowed = true
+terms_checked = "2026-12-19"
+terms_url = "https://mountainconditions.ca/page/about"
+robots = "User-agent: * with Crawl-delay: 10; report pages not disallowed"
+terms_summary = "Public field observations by certified guides, published to help people plan trips. No terms of use page or licence found (only a privacy policy and a disclaimer that reports are the authors' opinions). Facts and links only."
+crawl_delay_s = 10
+ai_extraction = true
+
+[[sources]]
+source_id = "web_explor8ion"
+name = "Explor8ion (Vern Dewit's trip reports)"
+base_url = "https://www.explor8ion.com"
+adapter = ""
+allowed = true
+terms_checked = "2026-12-19"
+terms_url = "https://www.explor8ion.com/robots.txt"
+robots = "Content-Signal: search=yes, ai-train=no, use=reference; Allow: / for other agents; blocks named AI crawlers"
+terms_summary = "Allows collection for search and reference, not AI training. So: links and rule-based facts only, never sent to a language model. Adapter not built yet."
+crawl_delay_s = 10
+ai_extraction = false
+
+[[sources]]
+source_id = "web_bobspirko"
+name = "Bob Spirko's trip reports"
+base_url = "https://www.bobspirko.ca"
+adapter = ""
+allowed = false
+terms_checked = "2026-12-19"
+terms_url = ""
+robots = "no robots.txt (404)"
+terms_summary = "No terms or licence found. Parked until checked more closely or the author is asked."
+crawl_delay_s = 10
+ai_extraction = false
+
+[[sources]]
+source_id = "web_summitpost"
+name = "SummitPost"
+base_url = "https://www.summitpost.org"
+adapter = ""
+allowed = false
+terms_checked = "2026-12-19"
+terms_url = ""
+robots = "content pages allowed, /api/ disallowed"
+terms_summary = "Terms page not found at the usual address; user-contributed content. Parked until the terms are read."
+crawl_delay_s = 10
+ai_extraction = false
+
+[[sources]]
+source_id = "web_mountain_forecast"
+name = "Mountain-Forecast.com"
+base_url = "https://www.mountain-forecast.com"
+adapter = ""
+allowed = false
+terms_checked = "2026-12-19"
+terms_url = "https://www.mountain-forecast.com/pages/terms"
+robots = "allows most pages"
+terms_summary = "Terms allow one printed copy and extracts for personal reference only; no commercial use without a licence; copying in breach ends the right to use the site. Not crawled. Its summit, mid and base forecasts are rebuilt from open model data instead (P6-07)."
+crawl_delay_s = 0
+ai_extraction = false
+
+[[sources]]
+source_id = "web_meteoblue"
+name = "meteoblue"
+base_url = "https://www.meteoblue.com"
+adapter = ""
+allowed = false
+terms_checked = "2026-12-19"
+terms_url = "https://content.meteoblue.com/en/about-us/legal/terms-conditions"
+robots = "allows all"
+terms_summary = "Sells its data through APIs; the free API is non-commercial, needs an account and gives 5,000 calls a year. Website not crawled. The same open models (ECMWF, GFS, ICON, GEM) come free through Open-Meteo (P6-07)."
+crawl_delay_s = 0
+ai_extraction = false

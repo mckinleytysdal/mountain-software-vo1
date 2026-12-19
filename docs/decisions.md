@@ -789,3 +789,28 @@ summary now says so and points to avalanche.ca instead of advising a rerun. Fixe
 `mountain status` counted 0 exposure runs for every summit grid, and the app checklist said
 weather was partial unless exactly 3 regions had it; it now compares with the regions that
 have points, and counts scored grids instead of listing 52 of them.
+
+**D78. Which websites the crawler reads, and how (P6-01, 2026-12-19).** A site is crawled only
+when its entry in `data/sources/web_sources.toml` says so, after its terms and robots.txt were
+read and summarised there with the date. First pass: the ACMG Mountain Conditions Report
+(mountainconditions.ca) is allowed. It publishes certified guides' field observations so people
+can plan trips; no terms of use or licence page exists (only a privacy policy and a disclaimer),
+and robots.txt allows report pages with a 10 s Crawl-delay. Explor8ion is allowed for search and
+reference but not AI training (its robots.txt Content-Signal), so its entry forbids sending its
+text to any language model; no adapter yet. Not crawled: Mountain-Forecast.com (terms allow one
+printed copy and extracts for personal reference, no commercial use without a licence),
+meteoblue (sells its data through APIs; the free API needs an account and is non-commercial),
+SummitPost and Bob Spirko (terms not found; parked). What those two weather sites offer,
+summit-height forecasts from several models, is rebuilt from the same open models through
+Open-Meteo instead (P6-07). Every request goes through one polite fetcher: robots.txt is obeyed
+and an unreadable one refuses the host; at least 5 s between requests to a host, or the site's
+Crawl-delay if longer; a User-Agent that names the project and links to it; every request logged
+in `web_fetches`. From each report only the link, title, type, location line, guide name as
+published, date and map point are stored, plus facts found by the P3-02 phrase rules with a
+quote of at most 200 characters; the page itself stays in git-ignored `data/raw/web/`. A fact's
+peak is a catalogue peak named in the quote, else one named in the title or location, else the
+nearest summit within 5 km of the report's point, else none; how it was matched is stored.
+MCR's list page shows only the newest 9 reports and has no paging, so `--history N` walks older
+report ids at the same 10 s pace. Crawl interval ("faster in storms", D76): daily, and every 6 h
+when the newest HRDPS run shows 10 cm of snowfall in 24 h in any cell or a 60 km/h wind at
+700 hPa; `mountain web crawl --if-due` is meant for an hourly scheduler, which is not turned on.

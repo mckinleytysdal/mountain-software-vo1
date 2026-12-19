@@ -402,6 +402,61 @@ def cmd_daily(args: argparse.Namespace) -> int:
     return result.exit_code
 
 
+def cmd_web_sources(args: argparse.Namespace) -> int:
+    from .web.registry import load_sources
+
+    for src in load_sources(Path(args.registry)).values():
+        state = "allowed" if src.allowed else "not crawled"
+        built = f"adapter {src.adapter}" if src.adapter else "no adapter"
+        print(f"{src.source_id:24} {state:12} {built:14} terms checked {src.terms_checked or '-'}")
+        print(f"    {src.terms_summary}")
+    return 0
+
+
+def cmd_web_crawl(args: argparse.Namespace) -> int:
+    from .health.sources import logged_run
+    from .web import cadence, mcr
+    from .web.polite import PoliteFetcher
+    from .web.registry import NotAllowed, load_sources, require_allowed
+
+    sources = load_sources(Path(args.registry))
+    if args.source not in sources:
+        print(f"unknown source {args.source}; see mountain web sources")
+        return 2
+    try:
+        src = require_allowed(sources[args.source])
+    except NotAllowed as exc:
+        print(f"not crawled: {exc}")
+        return 2
+    conn = db.connect(args.db)
+    now = datetime.now(UTC)
+    if args.if_due:
+        is_due, why = cadence.due(conn, src.source_id, now)
+        print(f"{src.source_id}: {'due' if is_due else 'not due'} ({why})")
+        if not is_due:
+            return 0
+    adapters = {"mcr": mcr}
+    fetcher = PoliteFetcher(delay_s=src.delay_s)
+    with logged_run(conn, src.source_id, "web crawl") as run:
+        report = run.track(mcr.CrawlReport())
+        adapters[src.adapter].crawl(conn, fetcher, Path(args.raw_dir), now=now, history=args.history, report=report)
+    for line in report.notes + report.errors:
+        print(line)
+    return 0 if not report.errors else 1
+
+
+def cmd_web_facts(args: argparse.Namespace) -> int:
+    conn = db.connect(args.db)
+    rows = conn.execute(
+        """SELECT r.published_date, r.title, r.url, f.label, f.peak_id, f.peak_how, f.quote
+           FROM web_facts f JOIN web_reports r USING (url)
+           ORDER BY r.published_date DESC, r.url, f.rule_id LIMIT ?""", (args.limit,)).fetchall()
+    for d, title, url, label, peak, how, quote in rows:
+        print(f"{d}  {label:9} {peak or '-':22} ({how or 'no peak'})  {title}\n    \"{quote}\"\n    {url}")
+    print(f"{len(rows)} facts shown")
+    return 0
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="mountain", description="Mountain Software research pipeline")
     parser.add_argument("--db", default=str(db.DEFAULT_DB_PATH), help="SQLite database path")
@@ -520,6 +575,22 @@ def build_parser() -> argparse.ArgumentParser:
     ev = sub.add_parser("evaluate", help="score B0 and M1 against reviewed labels; write a research-log note")
     ev.add_argument("--out-dir", default="docs/research-log")
     ev.set_defaults(func=cmd_evaluate)
+
+    web = sub.add_parser("web", help="public mountain reports from websites cleared in the source registry").add_subparsers(
+        dest="action", required=True)
+    ws = web.add_parser("sources", help="every website in the registry, whether it may be crawled and why")
+    ws.add_argument("--registry", default="data/sources/web_sources.toml")
+    ws.set_defaults(func=cmd_web_sources)
+    wc = web.add_parser("crawl", help="new reports from one source (robots.txt obeyed, one request per 10 s)")
+    wc.add_argument("--source", default="web_mcr")
+    wc.add_argument("--history", type=int, default=0, help="also read up to N older reports not yet stored")
+    wc.add_argument("--if-due", action="store_true", help="crawl only if the storm-aware interval has passed")
+    wc.add_argument("--registry", default="data/sources/web_sources.toml")
+    wc.add_argument("--raw-dir", default="data/raw/web")
+    wc.set_defaults(func=cmd_web_crawl)
+    wf = web.add_parser("facts", help="newest wind facts found in stored reports, with quotes and links")
+    wf.add_argument("--limit", type=int, default=30)
+    wf.set_defaults(func=cmd_web_facts)
 
     daily = sub.add_parser("daily", help="run every collector once, each guarded (for a scheduler; nothing is scheduled)")
     daily.add_argument("--dry-run", action="store_true", help="print the steps without running them")

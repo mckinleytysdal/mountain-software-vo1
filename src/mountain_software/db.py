@@ -546,6 +546,57 @@ MIGRATIONS: list[str] = [
         FOREIGN KEY (peak_id, point_id) REFERENCES peak_points(peak_id, point_id) ON DELETE CASCADE
     );
     """,
+    # 15: P6-01, polite web crawler: fetch log, reports (link and metadata) and facts with short quotes
+    """
+    INSERT INTO data_sources (source_id, name, url, licence, terms_note) VALUES
+    ('web_mcr', 'Mountain Conditions Report (ACMG guides'' field reports)', 'https://mountainconditions.ca/',
+     'No licence stated; public field observations by certified guides',
+     'Store link, date, author, location and rule-extracted facts with at most a 200-character quote; never copies. Raw pages stay in git-ignored data/raw/web/. robots.txt crawl delay 10 s is kept.');
+
+    -- Every page request, including failures and pages refused by robots.txt (http_status NULL).
+    CREATE TABLE web_fetches (
+        fetch_id      INTEGER PRIMARY KEY,
+        source_id     TEXT NOT NULL REFERENCES data_sources(source_id),
+        url           TEXT NOT NULL,
+        fetched_utc   TEXT NOT NULL,
+        http_status   INTEGER,
+        sha256        TEXT,
+        raw_path      TEXT,
+        note          TEXT
+    );
+    CREATE INDEX web_fetches_url ON web_fetches (url, fetched_utc);
+
+    -- One row per report page: metadata and a link, never the text.
+    CREATE TABLE web_reports (
+        url             TEXT PRIMARY KEY,
+        source_id       TEXT NOT NULL REFERENCES data_sources(source_id),
+        report_key      TEXT NOT NULL,
+        title           TEXT,
+        kind            TEXT,
+        location_text   TEXT,
+        author          TEXT,
+        published_date  TEXT,
+        lat             REAL,
+        lon             REAL,
+        fetched_utc     TEXT NOT NULL,
+        parser_version  TEXT NOT NULL,
+        UNIQUE (source_id, report_key)
+    );
+
+    -- Facts found by the phrase rules, each with a short quote as evidence.
+    CREATE TABLE web_facts (
+        url              TEXT NOT NULL REFERENCES web_reports(url) ON DELETE CASCADE,
+        rule_id          TEXT NOT NULL,
+        rule_version     TEXT NOT NULL,
+        label            TEXT NOT NULL,
+        quote            TEXT NOT NULL CHECK (length(quote) <= 200),
+        peak_id          TEXT REFERENCES peaks(peak_id),
+        peak_how         TEXT,
+        peak_distance_m  REAL,
+        method_version   TEXT NOT NULL,
+        PRIMARY KEY (url, rule_id)
+    );
+    """,
 ]
 
 

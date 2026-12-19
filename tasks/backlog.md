@@ -57,6 +57,10 @@ Status values: `todo`, `doing`, `blocked` (say why), `done`.
 See [`phase-6/README.md`](phase-6/README.md): crawler framework, open-web sources, fact extraction,
 search, manual capture, time-decay hypotheses, Windy-inspired views. Briefs are written before each task.
 
+| ID | Task | Size | Depends on | Status | Brief |
+|---|---|---|---|---|---|
+| P6-01 | Crawler framework and the first web source (Mountain Conditions Report) | M | P5-05 | doing | [brief](phase-6/P6-01-crawler.md) |
+
 ## Needs McKinley (blocking or soon)
 
 - Merge the v1 branches (P1-01 to P5-05) into `main`, or say to keep building on the stack.

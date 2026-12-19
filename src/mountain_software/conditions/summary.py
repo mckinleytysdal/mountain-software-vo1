@@ -227,7 +227,12 @@ def summarise(conn: sqlite3.Connection, peak_id: str, as_of: datetime, params: E
 
     s.official_forecast = _official(conn, peak_id, stamp)
     if s.official_forecast is None:
-        s.caveats.append("peak not mapped to an Avalanche Canada forecast area yet (run mountain avcan forecasts)")
+        n_areas = conn.execute("SELECT COUNT(*) FROM avcan_areas").fetchone()[0]
+        if n_areas == 0:
+            s.caveats.append("peak not mapped to an Avalanche Canada forecast area yet (run mountain avcan forecasts)")
+        else:
+            s.caveats.append(f"peak not mapped to an Avalanche Canada forecast area: no summit-grid point lies inside "
+                             f"any of the {n_areas} stored forecast areas; check avalanche.ca/forecasts directly")
     elif s.official_forecast["issued_utc"] is None:
         s.caveats.append("no official forecast stored that was issued by this time")
     elif not s.official_forecast["valid_at_as_of"]:

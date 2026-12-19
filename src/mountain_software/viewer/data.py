@@ -211,16 +211,28 @@ def status_checks(main: sqlite3.Connection, weather_conn: sqlite3.Connection | N
             main,
             """SELECT peak_id, MAX(as_of_utc) AS newest FROM peak_exposure_scores GROUP BY peak_id
                HAVING COUNT(DISTINCT method) = 2 ORDER BY peak_id""")]
+    # Regions with something to fetch weather for: a route or a summit grid (P5-05: 13 regions).
+    loaded_regions = {r["region_id"] for r in _q(main, """SELECT DISTINCT p.region_id FROM peaks p
+        WHERE EXISTS (SELECT 1 FROM peak_points pp WHERE pp.peak_id = p.peak_id)
+        UNION SELECT DISTINCT region_id FROM routes""")}
+    weather_done = bool(regions_with_weather) and loaded_regions <= set(regions_with_weather)
+    if len(scored) > 4:
+        n_grids = sum(r["route_id"].endswith(" summit grid") for r in scored)
+        exposure_detail = (f"{len(scored) - n_grids} route(s) and {n_grids} summit grids scored; "
+                           f"newest window ends {max(r['newest'] for r in scored)}")
+    else:
+        exposure_detail = ", ".join(f"{r['route_id']} (newest window ends {r['newest']})" for r in scored)
     return [
         {"item": "Route points for all 4 tracks", "state": "done" if len(routes) == 4 else "partial",
          "detail": f"{len(routes)} of 4 routes loaded"
          + ("" if len(routes) == 4 else " (third-party GPX files are not on this computer)")},
-        {"item": "Weather collector and backfill", "state": "done" if len(regions_with_weather) == 3 else "partial",
-         "detail": f"weather stored for: {', '.join(r.replace('_', ' ') for r in regions_with_weather) or 'none yet'}"},
+        {"item": "Weather collector and backfill", "state": "done" if weather_done else "partial",
+         "detail": f"weather stored for {len(regions_with_weather)} of {len(loaded_regions)} regions: "
+                   f"{', '.join(r.replace('_', ' ') for r in regions_with_weather) or 'none yet'}"},
         {"item": "DEM terrain features", "state": "done" if routes and all(r["landforms"] for r in routes.values()) else "partial",
          "detail": "slope, aspect, landform class, Sx for every route point"},
-        {"item": "Exposure index (B0 and M1) on one peak", "state": "done" if scored else "partial",
-         "detail": ", ".join(f"{r['route_id']} (newest window ends {r['newest']})" for r in scored)
+        {"item": "Exposure index (B0 and M1)", "state": "done" if scored else "partial",
+         "detail": exposure_detail
          or "no B0/M1 results stored in this database yet (Explore a route > Save, or mountain exposure run)"},
         {"item": "10 labelled field observations", "state": "blocked" if obs["labelled"] < 10 else "done",
          "detail": f"{obs['labelled']} labelled of {obs['total']} stored"},

@@ -21,6 +21,7 @@ def manifest(tmp_path):
     routes = tmp_path / "routes"
     routes.mkdir()
     shutil.copy(ROOT / DEFAULT_MANIFEST, routes / "manifest.toml")
+    shutil.copytree(ROOT / "data/peaks", tmp_path / "peaks")  # the catalogue the manifest reads (D77)
     return routes / "manifest.toml"
 
 

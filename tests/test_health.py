@@ -275,3 +275,25 @@ def test_cli_status_json_has_one_object_per_route(tmp_path, capsys):
 def test_cli_status_json_on_empty_database_is_an_empty_list(tmp_path, capsys):
     assert cli.main(["--db", str(tmp_path / "e.sqlite"), "status", "--json"]) == 0
     assert json.loads(capsys.readouterr().out) == []
+
+
+def test_summit_grid_counts_its_exposure_runs(conn, tmp_path):
+    from core_manifest import core_manifest
+
+    from mountain_software.routes import load_all
+
+    load_all(conn, core_manifest(tmp_path), routes_dir=tmp_path)
+    grid = next(r for r in coverage(conn, NOW) if r.peak_id == "athabasca" and r.kind == "summit_grid")
+    assert grid.exposure_runs == 0
+    for method in ("B0", "M1"):
+        for point in (0, 1):
+            conn.execute(
+                """INSERT INTO peak_exposure_scores (peak_id, point_id, method, method_version, as_of_utc,
+                   window_start_utc, window_end_utc, data_age_hours, inputs_json, raw_score, relative_index,
+                   detail_json, created_at_utc)
+                   VALUES ('athabasca', ?, ?, 'v', '2026-12-17T06:00:00Z', '2026-12-14T06:00:00Z',
+                           '2026-12-17T06:00:00Z', 6, '{}', 0.5, 0.5, '{}', '2026-12-17T06:00:00Z')""",
+                (point, method),
+            )
+    grid = next(r for r in coverage(conn, NOW) if r.peak_id == "athabasca" and r.kind == "summit_grid")
+    assert grid.exposure_runs == 2  # B0 and M1 for one as-of time, not 4 point rows

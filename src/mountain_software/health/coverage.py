@@ -183,6 +183,14 @@ def _summit_grids(conn: sqlite3.Connection, now_utc: datetime, now_stamp: str, l
         terrain = _count(conn, "SELECT COUNT(*) FROM peak_terrain_features WHERE peak_id = ?", (peak_id,))
         issue, valid = _newest_forecast(conn, PEAK_CELLS, peak_id, now_stamp)
         age = _age(now_utc, issue)
+        runs = 0
+        if conn.execute("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'peak_exposure_scores'").fetchone():
+            runs = _count(
+                conn,
+                "SELECT COUNT(*) FROM (SELECT DISTINCT method, method_version, as_of_utc FROM peak_exposure_scores "
+                "WHERE peak_id = ?)",
+                (peak_id,),
+            )
         # Observations tied to the peak but to no route belong to its summit grid.
         obs_where = "peak_id = ? AND route_id IS NULL AND nearest_route_id IS NULL"
         n_obs = _count(conn, f"SELECT COUNT(*) FROM observations WHERE {obs_where}", (peak_id,))
@@ -194,7 +202,7 @@ def _summit_grids(conn: sqlite3.Connection, now_utc: datetime, now_stamp: str, l
             CoverageRow(
                 region_id=region_id, peak_id=peak_id, peak_name=name, route_id=None, route_name="summit grid",
                 route_points=int(n_points), cells=cells, newest_valid_utc=valid, newest_issue_utc=issue,
-                data_age_hours=age, terrain_rows=terrain, exposure_runs=0, observations=n_obs,
+                data_age_hours=age, terrain_rows=terrain, exposure_runs=runs, observations=n_obs,
                 labelled_observations=n_lab, flagged_rows=_flagged(conn, PEAK_CELLS, peak_id), kind="summit_grid",
                 flags=flags, notes=notes,
             )

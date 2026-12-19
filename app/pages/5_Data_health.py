@@ -35,6 +35,13 @@ def coverage_tables(conn) -> None:
     st.dataframe(pd.DataFrame(sources_summary(conn)), hide_index=True)
     st.subheader("Ridge-top stations (newest measurement)")
     st.dataframe(pd.DataFrame(freshness(conn, now)), hide_index=True)
+    from mountain_software.catalogue.elevenk import unplaced
+
+    missing = unplaced()
+    if missing:
+        st.subheader(f"Listed 11,000ers not loaded yet ({len(missing)})")
+        st.caption("No summit point yet: no official name point, or one point shared by a whole massif (D77).")
+        st.dataframe(pd.DataFrame(missing), hide_index=True)
 
 
 STEPS = [

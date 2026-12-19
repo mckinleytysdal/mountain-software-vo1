@@ -90,9 +90,38 @@ def process_track(
     )
 
 
+def merge_peak_lists(manifest: dict[str, Any], base: Path) -> dict[str, Any]:
+    """Add the regions and peaks of each file in ``peak_lists`` (paths relative to ``base``).
+
+    The manifest's own entries win: a listed peak or region whose id is already in the
+    manifest is skipped. Listed peaks without a summit point (``needs_summit_point``) are
+    not loaded; they are kept under ``unplaced_peaks`` so status pages can name them (D77).
+    """
+    region_ids = {r["region_id"] for r in manifest.get("regions", [])}
+    peak_ids = {p["peak_id"] for p in manifest.get("peaks", [])}
+    manifest.setdefault("unplaced_peaks", [])
+    for rel in manifest.get("peak_lists", []):
+        with open(base / rel, "rb") as fh:
+            listed = tomllib.load(fh)
+        for r in listed.get("regions", []):
+            if r["region_id"] not in region_ids:
+                manifest.setdefault("regions", []).append(r)
+                region_ids.add(r["region_id"])
+        for p in listed.get("peaks", []):
+            if p["peak_id"] in peak_ids:
+                continue
+            if p.get("needs_summit_point") or "summit_lat" not in p:
+                manifest["unplaced_peaks"].append(p)
+                continue
+            manifest.setdefault("peaks", []).append(p)
+            peak_ids.add(p["peak_id"])
+    return manifest
+
+
 def load_manifest(path: Path = DEFAULT_MANIFEST) -> dict[str, Any]:
     with open(path, "rb") as fh:
         manifest = tomllib.load(fh)
+    merge_peak_lists(manifest, Path(path).parent)
     ids = [r["route_id"] for r in manifest.get("routes", [])]
     if len(ids) != len(set(ids)):
         raise ValueError("duplicate route_id in manifest")

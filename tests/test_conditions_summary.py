@@ -260,3 +260,11 @@ def test_lead_zero_snowfall_gap_is_filled_from_the_previous_published_run(conn):
     early = new + timedelta(hours=2)  # the new run is not published until new + 3 h
     wx_early = {w.valid_time: w for w in best_available_weather(conn, 1, old, early, early)}
     assert wx_early[new].issue_time == old and wx_early[new].snowfall_cm == 0.5
+
+
+def test_peak_outside_every_stored_area_says_so(conn):
+    conn.execute("""INSERT INTO avcan_areas (area_id, bbox_json, geometry_json, raw_path, fetched_utc)
+                    VALUES ('far', '[0, 0, 1, 1]', '{"type": "Polygon", "coordinates": [[[0,0],[1,0],[1,1],[0,0]]]}',
+                            'raw', '2026-11-09T00:00:00Z')""")
+    s = cs.summarise(conn, "grid_peak", AS_OF)
+    assert any("inside any of the 1 stored forecast areas" in c for c in s.caveats)

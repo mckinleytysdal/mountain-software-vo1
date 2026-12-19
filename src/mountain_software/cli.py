@@ -220,6 +220,13 @@ def cmd_status(args: argparse.Namespace) -> int:
         print(json.dumps([r.as_dict() for r in rows], indent=2))
     else:
         print(render_table(rows, now, sources_summary(conn), freshness(conn, now)))
+        from .catalogue.elevenk import unplaced
+
+        missing = unplaced()
+        if missing:
+            print(f"\nlisted peaks not loaded ({len(missing)}): no summit point yet (D77)")
+            for p in missing:
+                print(f"  {p['peak_id']:32s} {p['why']}")
     return 0
 
 

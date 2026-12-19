@@ -754,3 +754,38 @@ Facebook or Instagram accounts (Meta's terms forbid automated collection without
 it would need his credentials, and it risks his accounts), and scrapers for sites whose terms
 forbid it (AllTrails, Mountain Project, Strava, Windy). Social posts he reads can be added by
 paste or one-click capture (P6-05). Windy review: `docs/research-log/2026-12-18-windy-review.md`.
+
+**D77. The 11,000ers catalogue (P5-05).** The list is McKinley's own: the 58 peaks of his
+11,000ers site. The live site (rockies11000ers.com) only publishes his climbed peaks, so the
+full list is read from his site's list file (`src/data/peaks.ts` in
+`mckinleytysdal/mckinley-11000ers`). Summit points come from the Canadian Geographical Names
+Database (Open Government Licence - Canada), matched by exact name, concise type MTN, inside a
+box around the Rockies; Alberta and BC records of the same border peak at the same point are one
+point, and two different points for one name stop the build. A CGNDB point marks where the name
+is placed, so each is moved to the highest MRDEM-30 cell within 300 m (median move about 80 m).
+When higher ground lies within 1 km but over 300 m away, the point is kept and the peak flagged
+instead of guessing which summit was meant (often a neighbouring summit of the same massif). The
+DEM high point is stored as the summit height with that source named: a 30 m DEM reads sharp
+summits low (Huber 3,297 m against 3,368 m published), so the brief's "over 3,353 m" check
+became "over 3,000 m, and flagged when well under 11,000 ft" (Cromwell, King George, Murchison,
+Twins Tower). Six names get no summit point and are not scored: Crown Peak and West Twin have no
+CGNDB record, and Bryce Centre Peak, Goodsir Centre Peak and North Tower, and Stutfield NE2
+share their massif's single name point; the main summits of Victoria, Bryce and Goodsir use it.
+`mountain status` and the Data health page name the six. Regions are groups for weather
+backfill and region holdout: each peak joins its nearest of 13 anchor peaks (three are the
+existing regions), so neighbouring peaks always share a region; they are not avalanche forecast
+areas. New regions backfill 7 days. The manifest reads the file through `peak_lists`; its own
+entries win, so Athabasca, Sir Douglas and McKinley's North Victoria point are unchanged.
+Tests that were written for the three study peaks use the manifest without the catalogue
+(`tests/core_manifest.py`). API use, measured on the first load (2026-12-19): the 52 peaks and
+North Victoria's route sit in 164 HRDPS cells; cell discovery took 49 requests once, and each
+model run is 4 requests of up to 50 cells. Open-Meteo counts a multi-location request as
+several calls, but even one call per cell, four runs a day is about 660 calls, far under its
+free daily limit. A 4-day backfill for one region is 12 requests. First live load (2026-12-19):
+52 summit grids with terrain, Sx and B0/M1 scored for the 72 h ending 01:00 UTC, every point
+ranked; `mountain daily` all steps ok. 19 summit grids lie outside every one of the 27 forecast
+areas Avalanche Canada returned (Lyells, Forbes, Assiniboine, Clemenceau and others); their
+summary now says so and points to avalanche.ca instead of advising a rerun. Fixed on the way:
+`mountain status` counted 0 exposure runs for every summit grid, and the app checklist said
+weather was partial unless exactly 3 regions had it; it now compares with the regions that
+have points, and counts scored grids instead of listing 52 of them.

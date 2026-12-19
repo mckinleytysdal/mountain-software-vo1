@@ -36,3 +36,20 @@ def test_exposure_item_lists_scored_summit_grids(conn):
                         VALUES ('p', 0, ?, 'v', '2026-12-18T20:00:00Z', 'a', 'b', '{}', 'now')""", (m,))
     c = item(status_checks(conn), "Exposure index")
     assert c["state"] == "done" and c["detail"] == "p summit grid (newest window ends 2026-12-18T20:00:00Z)"
+
+
+def test_many_scored_grids_are_counted_not_listed(conn):
+    conn.execute("INSERT INTO regions (region_id, name) VALUES ('r', 'R')")
+    for k in range(6):
+        conn.execute("INSERT INTO peaks (peak_id, name, region_id) VALUES (?, 'P', 'r')", (f"p{k}",))
+        conn.execute("INSERT INTO peak_points (peak_id, point_id, ring, ring_m, lat, lon, method_version) "
+                     "VALUES (?, 0, 0, 0, 51, -116, 't')", (f"p{k}",))
+        for m in ("B0", "M1"):
+            conn.execute("""INSERT INTO peak_exposure_scores (peak_id, point_id, method, method_version, as_of_utc,
+                            window_start_utc, window_end_utc, inputs_json, created_at_utc)
+                            VALUES (?, 0, ?, 'v', ?, 'a', 'b', '{}', 'now')""",
+                         (f"p{k}", m, f"2026-12-1{k}T00:00:00Z"))
+    c = item(status_checks(conn), "Exposure index")
+    assert c["detail"] == "0 route(s) and 6 summit grids scored; newest window ends 2026-12-15T00:00:00Z"
+    w = item(status_checks(conn), "Weather collector")
+    assert w["state"] == "partial" and w["detail"].startswith("weather stored for 0 of 1 regions")

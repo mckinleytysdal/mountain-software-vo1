@@ -19,6 +19,10 @@
 # `sample_radius_m`, default 1500, on 8 bearings). It needs no GPX track.
 # `summit_source` says where the point came from.
 
+# The 11,000ers catalogue (P5-05, D77): regions and summit-point peaks from this file are added
+# after the entries below; an id already defined here wins.
+peak_lists = ["../peaks/11000ers.toml"]
+
 [[regions]]
 region_id = "icefield"
 name = "Columbia Icefield (Athabasca)"

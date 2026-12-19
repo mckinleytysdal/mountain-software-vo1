@@ -3,9 +3,10 @@
 A public research project. It tests whether weather history, terrain from a
 DEM, and dated human observations explain where wind loads snow and where it
 scours it on Canadian Rockies peaks, better than a simple aspect-versus-wind
-rule. v1 adds data aggregation, user input and plain-language interpretation
-for three peaks: Mount Athabasca (Columbia Icefield), Mount Victoria North
-(Lake Louise) and Mount Sir Douglas (Burstall).
+rule. v1 adds data aggregation, user input and plain-language interpretation.
+It started with three study peaks (Mount Athabasca, Mount Victoria North, Mount Sir Douglas)
+and now covers 52 of the 58 Canadian Rockies 11,000ers as scored summit grids; the other six
+need a summit point first ([decision D77](docs/decisions.md)).
 
 **What it is:** evidence synthesis. It ranks points on a route by *relative
 exposure to potential wind loading* within one route and one 72-hour window,

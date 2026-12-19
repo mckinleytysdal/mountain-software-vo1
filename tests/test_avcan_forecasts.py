@@ -28,10 +28,15 @@ EXPECTED = {  # docs/avalanche-canada-api.md, titles checked 2026-12-03 and agai
 }
 
 
+ROUTES_DIR = Path(__file__).resolve().parents[1] / "data/routes"
+
+
 @pytest.fixture
-def real_peaks(conn):
-    """The real manifest's peaks and summit grids (no GPX needed for the grids)."""
-    load_all(conn, DEFAULT_MANIFEST)
+def real_peaks(conn, tmp_path):
+    """The real manifest's three study peaks and summit grids (no GPX needed for the grids)."""
+    from core_manifest import core_manifest
+
+    load_all(conn, core_manifest(tmp_path), routes_dir=ROUTES_DIR)
     return conn
 
 

@@ -29,12 +29,12 @@ app covers all of them and the terrain between them (D76).
 
 ## Acceptance criteria
 
-- [ ] Every 11,000er on McKinley's list has a row with source and retrieval date (test checks
+- [x] Every 11,000er on McKinley's list has a row with source and retrieval date (test checks
       the file: unique ids, coordinates inside the Rockies box, elevation over 3,353 m).
-- [ ] Peaks whose CGNDB point and DEM high point disagree by more than 300 m are listed.
-- [ ] `mountain status` shows every peak; the app loads with all of them (AppTest).
-- [ ] One daily round's API call count is recorded in `docs/decisions.md`.
-- [ ] `uv run pytest -q` passes; `tests/test_wording.py` passes.
+- [x] Peaks whose CGNDB point and DEM high point disagree by more than 300 m are listed.
+- [x] `mountain status` shows every peak; the app loads with all of them (AppTest).
+- [x] One daily round's API call count is recorded in `docs/decisions.md`.
+- [x] `uv run pytest -q` passes; `tests/test_wording.py` passes.
 
 ## Needs McKinley
 

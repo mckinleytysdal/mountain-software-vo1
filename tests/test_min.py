@@ -7,6 +7,7 @@ synthetic ids and handles, no titles, free text, user ids or photo links.
 
 import json
 from datetime import UTC, date, datetime
+from pathlib import Path
 
 import pytest
 
@@ -23,9 +24,14 @@ EXPECTED_REGIONS = {
 }
 
 
+ROUTES_DIR = Path(__file__).resolve().parents[1] / "data/routes"
+
+
 @pytest.fixture
-def real(conn):
-    load_all(conn, DEFAULT_MANIFEST)
+def real(conn, tmp_path):
+    from core_manifest import core_manifest
+
+    load_all(conn, core_manifest(tmp_path), routes_dir=ROUTES_DIR)
     return conn
 
 

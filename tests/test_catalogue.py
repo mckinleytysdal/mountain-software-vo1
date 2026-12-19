@@ -125,12 +125,14 @@ def test_manifest_peak_errors(tmp_path, old, new, message):
 def test_real_manifest_gives_every_peak_a_summit_grid():
     manifest = load_manifest(DEFAULT_MANIFEST)
     peaks = manifest["peaks"]
-    assert {p["peak_id"] for p in peaks} == {"athabasca", "victoria_north", "sir_douglas"}
+    ids = {p["peak_id"] for p in peaks}
+    assert {"athabasca", "victoria_north", "sir_douglas"} <= ids and len(ids) == 52  # plus the 11,000ers (D77)
     for p in peaks:
         assert p["summit_source"].strip()
-        region = {"athabasca": (52.0, 52.4), "victoria_north": (51.3, 51.5), "sir_douglas": (50.6, 50.8)}[p["peak_id"]]
+        region = {"athabasca": (52.0, 52.4), "victoria_north": (51.3, 51.5), "sir_douglas": (50.6, 50.8)}.get(
+            p["peak_id"], (49.8, 53.4))
         assert region[0] < p["summit_lat"] < region[1]
-        assert -118 < p["summit_lon"] < -115
+        assert -119.6 < p["summit_lon"] < -114.8
 
 
 # ------------------------------------------------------------ loading

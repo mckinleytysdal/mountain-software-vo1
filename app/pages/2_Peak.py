@@ -91,6 +91,34 @@ def exposure_map(conn, peak: str, run: dict | None, summit_run: dict | None = No
                "danger-scale colours. Hover a point for its elevation, aspect, landform, M1, B0 and data age.")
 
 
+def summit_models(conn, peak: str, as_of: datetime) -> None:
+    from mountain_software.weather import multimodel as mm
+
+    st.subheader("Four models at summit height, next 48 h")
+    hours, meta = mm.table(conn, peak, start=as_of.replace(minute=0, second=0, microsecond=0), hours=48)
+    if not hours:
+        st.info("No multi-model forecast stored for this peak and time. `uv run mountain weather summit-models` fetches it.")
+        return
+    rows = [{"valid_utc": h.valid_time_utc, "model": mm.MODEL_LABELS[m.model], "temperature_c": m.temperature_c,
+             "wind_kmh": m.wind_kmh, "wind_from_deg": m.wind_from_deg, "freezing_level_m": m.freezing_level_m}
+            for h in hours for m in h.models]
+    df = pd.DataFrame(rows)
+    df["valid_utc"] = pd.to_datetime(df["valid_utc"])
+    base = alt.Chart(df).encode(x=alt.X("valid_utc:T", title="UTC"), color=alt.Color(
+        "model:N", title="model",
+        # neutral categorical colours: nothing that reads like the avalanche danger scale
+        scale=alt.Scale(domain=list(mm.MODEL_LABELS.values()), range=["#4c78a8", "#72b7b2", "#b279a2", "#9d755d"])))
+    st.altair_chart(base.mark_line().encode(y=alt.Y("wind_kmh:Q", title=f"wind at {meta['elev_m']:.0f} m, km/h"),
+                                            tooltip=["valid_utc:T", "model:N", "wind_kmh:Q", "wind_from_deg:Q"]),
+                    width="stretch")
+    st.altair_chart(base.mark_line().encode(y=alt.Y("temperature_c:Q", title=f"temperature at {meta['elev_m']:.0f} m, C"),
+                                            tooltip=["valid_utc:T", "model:N", "temperature_c:Q", "freezing_level_m:Q"]),
+                    width="stretch")
+    st.caption(f"ECMWF IFS, GFS, ICON and GEM through Open-Meteo, fetched {meta['fetched_utc']}; free-air values "
+               "interpolated between pressure levels to the summit height, not conditions on a slope. Where the lines "
+               "spread apart the models disagree, so the forecast is less certain. Weather data by Open-Meteo.com.")
+
+
 def peak_page(conn) -> None:
     from mountain_software.conditions.brief import render_brief
     from mountain_software.conditions.summary import hourly, summarise
@@ -151,6 +179,7 @@ def peak_page(conn) -> None:
         st.altair_chart(wind + rule, width="stretch")
         st.caption(f"Dashed line: {s.transport_threshold_kmh:.0f} km/h, the wind above which snow starts to move (M1 setting).")
         st.altair_chart(snow, width="stretch")
+    summit_models(conn, peak, as_of)
     st.subheader("Exposure points where B0 and M1 agree")
     if s.top_points:
         st.caption(f"Route: stored run {s.exposure_run['route_id']} as of {s.exposure_run['as_of_utc']}; {LABEL}, "

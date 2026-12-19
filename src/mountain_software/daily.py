@@ -116,12 +116,25 @@ def stations_step(
     return run
 
 
+def summit_models_step(fetch: Callable | None = None, raw_dir: Path = Path("data/raw")) -> StepFn:
+    """ECMWF, GFS, ICON and GEM on pressure levels at every summit (P6-07a)."""
+
+    def run(conn: sqlite3.Connection, log: RunLog):
+        from .weather import multimodel as mm
+
+        mm.collect(conn, fetch, raw_dir=raw_dir, report=log.track(mm.Report()))
+        return None
+
+    return run
+
+
 def default_steps(
     fetch: Callable | None = None,
     raw_dir: Path = Path("data/raw"),
     avcan_fetch: Callable | None = None,
     stations_fetch: Callable | None = None,
     sleep: Callable | None = None,
+    multimodel_fetch: Callable | None = None,
 ) -> list[Step]:
     """The round, in order. Later phases replace the ``None`` runs with real collectors."""
     return [
@@ -133,6 +146,8 @@ def default_steps(
              f"Mountain Information Network reports observed in the last {MIN_LOOKBACK_DAYS} days, inside our regions"),
         Step("ridge-top stations", "avcan_stations", stations_step(stations_fetch, raw_dir, sleep),
              "last 7 days of hourly wind and temperature from the chosen ridge-top stations"),
+        Step("summit models", "open_meteo_multimodel", summit_models_step(multimodel_fetch, raw_dir),
+             "ECMWF, GFS, ICON and GEM on pressure levels at every summit, 3 days ahead"),
     ]
 
 

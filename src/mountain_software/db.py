@@ -597,6 +597,49 @@ MIGRATIONS: list[str] = [
         PRIMARY KEY (url, rule_id)
     );
     """,
+    # 16: P6-07a, four global models on pressure levels at each summit, for summit-height values and model spread
+    """
+    INSERT INTO data_sources (source_id, name, url, licence, terms_note) VALUES
+    ('open_meteo_multimodel', 'Open-Meteo, ECMWF IFS, GFS, ICON and GEM on pressure levels',
+     'https://open-meteo.com/',
+     'CC BY 4.0 (Open-Meteo); model data from ECMWF (CC BY 4.0), NOAA (public domain), DWD (CC BY 4.0) and ECCC (Open Government Licence - Canada)',
+     'Attribute "Weather data by Open-Meteo.com" and each model''s provider. Free API tier is non-commercial. Raw responses stay in git-ignored data/raw/.');
+
+    CREATE TABLE mm_fetches (
+        fetch_id        INTEGER PRIMARY KEY,
+        fetched_utc     TEXT NOT NULL,
+        models          TEXT NOT NULL,
+        n_locations     INTEGER NOT NULL,
+        raw_path        TEXT NOT NULL,
+        raw_sha256      TEXT NOT NULL,
+        method_version  TEXT NOT NULL
+    );
+
+    -- One row per fetch, peak, model, hour and pressure level. Issue time is not given by the API.
+    CREATE TABLE mm_levels (
+        fetch_id        INTEGER NOT NULL REFERENCES mm_fetches(fetch_id),
+        peak_id         TEXT NOT NULL REFERENCES peaks(peak_id) ON DELETE CASCADE,
+        model           TEXT NOT NULL,
+        valid_time_utc  TEXT NOT NULL,
+        level_hpa       INTEGER NOT NULL,
+        height_m        REAL NOT NULL,
+        temperature_c   REAL,
+        wind_kmh        REAL,
+        wind_from_deg   REAL,
+        PRIMARY KEY (fetch_id, peak_id, model, valid_time_utc, level_hpa)
+    );
+
+    CREATE TABLE mm_surface (
+        fetch_id                    INTEGER NOT NULL REFERENCES mm_fetches(fetch_id),
+        peak_id                     TEXT NOT NULL REFERENCES peaks(peak_id) ON DELETE CASCADE,
+        model                       TEXT NOT NULL,
+        valid_time_utc              TEXT NOT NULL,
+        snowfall_cm                 REAL,
+        precipitation_mm            REAL,
+        freezing_level_provider_m   REAL,
+        PRIMARY KEY (fetch_id, peak_id, model, valid_time_utc)
+    );
+    """,
 ]
 
 

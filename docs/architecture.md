@@ -30,10 +30,10 @@ is committed.
 |---|---|---|
 | `cli.py` | `mountain` command (argparse sub-commands) | built |
 | `daily.py` | `mountain daily`: every collector once, in order, each guarded, one `source_runs` row per step; `scripts/daily.ps1` wraps it for Task Scheduler (not scheduled) | built (P1-04) |
-| `db.py` | connection, numbered `MIGRATIONS` (15 so far) | built |
+| `db.py` | connection, numbered `MIGRATIONS` (16 so far) | built |
 | `gpx.py`, `geo.py`, `sampling.py`, `routes.py` | GPX parse, thin, 250 m route points, manifest load | built (Module 1) |
 | `route_upload.py` | add a route from an uploaded GPX: check, fingerprint, save to a git-ignored folder, append to the manifest, load (app page Add a route) | built (P3-03) |
-| `weather/` | Open-Meteo client, cell discovery, collector, backfill | built (Module 2) |
+| `weather/` | Open-Meteo client, cell discovery, collector, backfill; `multimodel.py`: ECMWF, GFS, ICON and GEM on pressure levels at every summit, interpolated to any height, freezing level per model (`mountain weather summit-models`, `mountain weather summit`, a `mountain daily` step, Peak page chart) | built (Module 2, P6-07a) |
 | `terrain/` | DEM window read, slope/aspect/curvature/TPI/Sx, landform map | built (Module 3) |
 | `exposure/` | B0 baseline, M1 index, report, daily scan; `peak_exposure` scores a summit grid like a route, `score_all` / `mountain exposure all` scores every route and summit grid (also at the end of `mountain daily`), `default_as_of` picks now or the newest hour with weather | built (Module 4, P5-04) |
 | `observations/` | TOML schema, validation, store, nearest route point; `form.py` writes a checked TOML file from the app's "Add an observation" page (P3-01); `report_links.py` records other people's trip reports as link + hand-extracted facts (P3-04) | built |

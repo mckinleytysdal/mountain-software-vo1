@@ -814,3 +814,24 @@ MCR's list page shows only the newest 9 reports and has no paging, so `--history
 report ids at the same 10 s pace. Crawl interval ("faster in storms", D76): daily, and every 6 h
 when the newest HRDPS run shows 10 cm of snowfall in 24 h in any cell or a 60 km/h wind at
 700 hPa; `mountain web crawl --if-due` is meant for an hourly scheduler, which is not turned on.
+First live crawl (2026-12-19): 51 requests over about 18 minutes stored 49 reports (the 9 on
+the list page and 40 older ids, back to 2026-09) and 5 wind facts. Most MCR reports lie outside
+our peaks (Rogers Pass, Kokanee, the Cariboos); they are kept as metadata with no peak. The
+first run wrote the crawl's start time on every `web_fetches` row; fixed to the time each
+request finished.
+
+**D79. Summit-height forecasts from four open models (P6-07a, 2026-12-19).** meteoblue and
+Mountain-Forecast both show a mountain's weather at summit height from several models. The
+same models are open: Open-Meteo serves ECMWF IFS, GFS, ICON and GEM on pressure levels with
+each level's height. Every summit is fetched on the 850, 700, 600 and 500 hPa levels (about
+1,450 m to 5,500 m here), 10 peaks per request: 52 summits take 6 requests and under 5 s.
+Values at a height are interpolated between the two levels around it: temperature linearly,
+wind through its east and north components so directions either side of north average to
+north. Freezing level is derived from each model's own profile, because ECMWF and GEM give
+none through this API; below the 850 hPa level or above 500 hPa it is reported as out of
+range, not extrapolated. The four models are shown side by side with their range: a wide
+range means they disagree, which is uncertainty in the forecast, not a property of the
+mountain. These are free-air values; nothing is downscaled to slopes, and the M1 index still
+uses HRDPS. Peak page colours are a neutral categorical set, nothing like the danger scale.
+First live fetch: Mount Robson at 3,902 m, the four models within 2 C of each other and 45 to
+70 km/h west wind, freezing level below 1,400 m in all four.

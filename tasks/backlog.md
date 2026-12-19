@@ -59,7 +59,8 @@ search, manual capture, time-decay hypotheses, Windy-inspired views. Briefs are 
 
 | ID | Task | Size | Depends on | Status | Brief |
 |---|---|---|---|---|---|
-| P6-01 | Crawler framework and the first web source (Mountain Conditions Report) | M | P5-05 | doing | [brief](phase-6/P6-01-crawler.md) |
+| P6-01 | Crawler framework and the first web source (Mountain Conditions Report) | M | P5-05 | done | [brief](phase-6/P6-01-crawler.md) |
+| P6-07a | Four models at summit height (meteoblue / Mountain-Forecast style, open data) | S | P5-05 | done | [brief](phase-6/P6-07a-summit-models.md) |
 
 ## Needs McKinley (blocking or soon)
 

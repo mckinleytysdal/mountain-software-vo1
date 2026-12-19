@@ -82,20 +82,22 @@ def test_weather_step_writes_one_run_row_not_two(loaded, raw_dir):
     assert [r["source_id"] for r in runs(loaded)] == ["open_meteo_hrdps"]
 
 
-def test_default_round_runs_all_four_steps_with_fakes(conn, tmp_path):
+def test_default_round_runs_all_five_steps_with_fakes(conn, tmp_path):
     steps = dl.default_steps(fetch=FakeOpenMeteo(), raw_dir=tmp_path, avcan_fetch=FakeAvcan(),
                              stations_fetch=FakeStations(), sleep=lambda s: None)
-    assert [s.source_id for s in steps] == ["open_meteo_hrdps", "avcan_forecasts", "avcan_min", "avcan_stations"]
+    assert [s.source_id for s in steps] == ["open_meteo_hrdps", "avcan_forecasts", "avcan_min", "avcan_stations",
+                                            "open_meteo_multimodel"]
     lines = []
     result = dl.run_daily(conn, steps, log=lines.append)
-    assert [s.status for s in result.steps] == ["ok", "ok", "ok", "ok"]
+    assert [s.status for s in result.steps] == ["ok", "ok", "ok", "ok", "ok"]  # no peaks: summit models has nothing to fetch
     assert (tmp_path / "avcan").is_dir()  # raw AvCan responses go under the daily raw folder
     assert result.exit_code == 0
     assert conn.execute("SELECT COUNT(DISTINCT station_id) FROM station_obs").fetchone()[0] == 3
     # No cells yet: the weather step is ok with a note, and still logged once.
     r = runs(conn)[0]
     assert r["source_id"] == "open_meteo_hrdps" and r["status"] == "ok" and "no weather cells yet" in r["message"]
-    assert [x["source_id"] for x in runs(conn)] == ["open_meteo_hrdps", "avcan_forecasts", "avcan_min", "avcan_stations"]
+    assert [x["source_id"] for x in runs(conn)] == ["open_meteo_hrdps", "avcan_forecasts", "avcan_min", "avcan_stations",
+                                                    "open_meteo_multimodel"]
 
 
 def test_dry_run_lists_steps_and_writes_nothing(tmp_path, capsys):

@@ -402,6 +402,29 @@ def cmd_daily(args: argparse.Namespace) -> int:
     return result.exit_code
 
 
+def cmd_weather_summit_models(args: argparse.Namespace) -> int:
+    from .health.sources import logged_run
+    from .weather import multimodel as mm
+
+    conn = db.connect(args.db)
+    with logged_run(conn, mm.SOURCE_ID, "summit models") as run:
+        rep = run.track(mm.Report())
+        mm.collect(conn, mm.http_fetcher(), raw_dir=Path(args.raw_dir), peak_ids=args.peak or None, report=rep)
+    for line in rep.notes + rep.errors:
+        print(line)
+    return 0 if not rep.errors else 1
+
+
+def cmd_weather_summit(args: argparse.Namespace) -> int:
+    from .weather import multimodel as mm
+
+    conn = db.connect(args.db)
+    start = datetime.strptime(args.start, "%Y-%m-%dT%H:%MZ").replace(tzinfo=UTC) if args.start else None
+    hours, meta = mm.table(conn, args.peak, elev_m=args.elev, start=start, hours=args.hours)
+    print(mm.format_table(hours, meta, every=args.every))
+    return 0
+
+
 def cmd_web_sources(args: argparse.Namespace) -> int:
     from .web.registry import load_sources
 
@@ -491,6 +514,18 @@ def build_parser() -> argparse.ArgumentParser:
                 default="0,12",
                 help="UTC run hours to fetch as true forecasts, e.g. 0,6,12,18; empty string for stitched only",
             )
+
+    smm = weather.add_parser("summit-models", help="ECMWF, GFS, ICON and GEM on pressure levels at every summit")
+    smm.add_argument("--peak", action="append", help="only this peak (repeatable)")
+    smm.add_argument("--raw-dir", default="data/raw")
+    smm.set_defaults(func=cmd_weather_summit_models)
+    sm = weather.add_parser("summit", help="the four models at summit height (or --elev), side by side, next hours")
+    sm.add_argument("--peak", required=True)
+    sm.add_argument("--elev", type=float, help="height in m (default: the peak's stored summit height)")
+    sm.add_argument("--hours", type=int, default=48)
+    sm.add_argument("--every", type=int, default=3, help="print every Nth hour")
+    sm.add_argument("--start", help="UTC start, e.g. 2026-12-19T00:00Z (default: this hour)")
+    sm.set_defaults(func=cmd_weather_summit)
 
     terrain = sub.add_parser("terrain", help="DEM terrain features").add_subparsers(dest="action", required=True)
     tc = terrain.add_parser("compute", help="terrain features and Sx for route points (reads MRDEM-30)")

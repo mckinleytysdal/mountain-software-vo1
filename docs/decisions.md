@@ -887,3 +887,16 @@ the four pressure levels at each model's own level heights, with the summit and 
 an inversion (a cold valley under a warmer ridge) is visible. Colours are the same neutral
 categorical set as P6-07a. Wind particles (item 5) need a map-library and data-serving decision
 and are left in the backlog's Ideas.
+
+**D83. Posts captured by hand: text private on this PC, facts in the database (P6-05,
+2026-12-20).** D76 rules out logging into Facebook or Instagram. A capture is McKinley pasting a
+post he is reading, with its link, author as shown and dates if he has them. The data rules say
+other people's reports are kept as link, date, author and extracted facts, never copies; so the
+pasted text goes only to git-ignored `data/raw/captures/` (like raw web pages, D78), and the
+database keeps the metadata and the P3-02 rule facts with quotes of at most 200 characters. The
+same text pasted twice is one capture (keyed by its SHA-256), so a rerun updates it. A fact's
+peak is one named in its quote, else the peak McKinley picked (stored as `given`), else none.
+Search indexes the platform, author, note and quotes, never the pasted text. Screenshots and a
+one-click browser capture are left out: the first needs a local vision model (P6-03), the second
+a small local endpoint or browser extension, which is a separate decision. Nothing in this
+module sends text anywhere; P6-03 decides how the local model reads captures.

@@ -6,7 +6,9 @@ One SQLite FTS5 table, ``search_index`` (migration 18), with one row per searcha
 - ``web_report``: a web report's title, place, activity and author, plus the quotes of its facts;
 - ``min_report``: a Mountain Information Network report's title, author and observation types,
   plus the quotes of its label candidates;
-- ``observation``: a field observation's sentence, location note and evidence quotes.
+- ``observation``: a field observation's sentence, location note and evidence quotes;
+- ``capture``: a post captured by hand (P6-05): platform, author, note and fact quotes, never
+  the pasted text.
 
 Only what is already stored is indexed: titles, metadata and quotes of at most 200 characters.
 Report text is never stored (D78), so it is never searched. The index is rebuilt from those
@@ -23,8 +25,8 @@ import re
 import sqlite3
 from dataclasses import dataclass
 
-METHOD_VERSION = "search-fts5-v1"
-KINDS = ("peak", "web_report", "min_report", "observation")
+METHOD_VERSION = "search-fts5-v2"
+KINDS = ("peak", "web_report", "min_report", "observation", "capture")
 
 _SIGNATURE = """
 SELECT (SELECT COUNT(*) || '/' || COALESCE(MAX(peak_id), '') FROM peaks) || '|' ||
@@ -33,7 +35,10 @@ SELECT (SELECT COUNT(*) || '/' || COALESCE(MAX(peak_id), '') FROM peaks) || '|' 
        (SELECT COUNT(*) || '/' || COALESCE(MAX(fetched_utc), '') FROM min_submissions) || '|' ||
        (SELECT COUNT(*) || '/' || COALESCE(SUM(length(evidence_quote)), 0) FROM label_candidates) || '|' ||
        (SELECT COUNT(*) || '/' || COALESCE(MAX(loaded_at_utc), '') FROM observations) || '|' ||
-       (SELECT COUNT(*) FROM observation_evidence)
+       (SELECT COUNT(*) FROM observation_evidence) || '|' ||
+       (SELECT COUNT(*) || '/' || COALESCE(MAX(captured_utc), '') || '/' || COALESCE(SUM(length(COALESCE(note, ''))), 0)
+          FROM captures) || '|' ||
+       (SELECT COUNT(*) || '/' || COALESCE(SUM(length(quote)), 0) FROM capture_facts)
 """
 
 _ROWS = """
@@ -62,6 +67,14 @@ SELECT 'observation', o.obs_key, o.peak_id, substr(o.observed_at_utc, 1, 10),
        concat_ws(' ', o.sentence, o.observer,
                  (SELECT group_concat(e.text, ' ') FROM observation_evidence e WHERE e.obs_key = o.obs_key))
   FROM observations o
+UNION ALL
+SELECT 'capture', CAST(c.capture_id AS TEXT),
+       COALESCE(c.peak_id, (SELECT f.peak_id FROM capture_facts f WHERE f.capture_id = c.capture_id
+                             AND f.peak_id IS NOT NULL LIMIT 1)),
+       COALESCE(c.observed_date, c.posted_date, substr(c.captured_utc, 1, 10)), c.url,
+       concat_ws(' ', c.platform, 'post', 'by', c.author),
+       concat_ws(' ', c.note, (SELECT group_concat(f.quote, ' ') FROM capture_facts f WHERE f.capture_id = c.capture_id))
+  FROM captures c
 """
 
 

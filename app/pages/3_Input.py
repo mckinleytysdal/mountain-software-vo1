@@ -63,6 +63,50 @@ def _report_link_form(conn) -> None:
     st.success(f"Saved and loaded: {path.name}")
 
 
+def _capture_form(conn) -> None:
+    from mountain_software import capture as cp
+
+    st.subheader("Capture a post you are reading")
+    st.write(
+        "Paste the text of a post (a Facebook group, Instagram, a forum, an email) with its link and dates if you have "
+        "them. The text is kept privately on this PC in `data/raw/captures/` and never committed or published; the "
+        "database keeps the link, author as shown, dates and the wind facts the phrase rules find, each with a short quote."
+    )
+    folder = Path(st.session_state.get("capture_folder", ROOT / "data/raw/captures"))
+    peaks = ["(none)", *vd.peak_ids(conn)]
+    with st.form("capture"):
+        text = st.text_area("Post text", height=180, key="c_text")
+        c1, c2 = st.columns(2)
+        url = c1.text_input("Link (optional)", key="c_url")
+        platform = c2.selectbox("Where", cp.PLATFORMS, key="c_platform")
+        c1, c2, c3 = st.columns(3)
+        author = c1.text_input("Author as shown (optional)", key="c_author")
+        posted = c2.date_input("Posted (optional)", value=None, key="c_posted")
+        trip = c3.date_input("Trip date (optional)", value=None, key="c_trip")
+        c1, c2 = st.columns(2)
+        peak = c1.selectbox("Peak (optional)", peaks, key="c_peak")
+        note = c2.text_input("Note (optional)", key="c_note")
+        submitted = st.form_submit_button("Capture")
+    if submitted:
+        try:
+            saved = cp.add(conn, text, url=url, platform=platform, author=author, posted=posted, observed=trip,
+                           peak_id=None if peak == "(none)" else peak, note=note, raw_dir=folder)
+        except cp.CaptureError as exc:
+            st.error(f"Not saved: {exc}")
+        else:
+            st.success(f"Capture {saved.capture_id} {'saved' if saved.new else 'updated'}: "
+                       f"{len(saved.facts)} wind facts found by the phrase rules.")
+    rows = cp.recent(conn, 10)
+    if rows:
+        st.markdown("**Recent captures**")
+        for c in rows:
+            when = c["observed_date"] or c["posted_date"] or c["captured_utc"][:10]
+            st.markdown(f"{when} · {c['platform']} · {c['author'] or 'author not given'}"
+                        + (f" · [link]({c['url']})" if c["url"] else ""))
+            for f in c["facts"]:
+                st.caption(f"{f['label']} · {f['peak_id'] or 'no peak'}: \u201c{f['quote']}\u201d")
+
+
 def _own_observation_form(conn) -> None:
     from mountain_software.observations import form as of
     from mountain_software.observations import schema as sc
@@ -250,11 +294,14 @@ def page_add_route(conn) -> None:
 
 
 st.header("Input")
-own, report, labels, route = st.tabs(["Field observation", "Trip-report link", "Review labels", "Add a route"])
+own, report, capture, labels, route = st.tabs(["Field observation", "Trip-report link", "Capture a post", "Review labels",
+                                               "Add a route"])
 with own:
     _own_observation_form(conn)
 with report:
     _report_link_form(conn)
+with capture:
+    _capture_form(conn)
 with labels:
     page_review_labels(conn)
 with route:

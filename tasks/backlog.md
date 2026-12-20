@@ -64,6 +64,7 @@ search, manual capture, time-decay hypotheses, Windy-inspired views. Briefs are 
 | P6-02 | Open-web report sources (Explor8ion first) | M | P6-01 | doing | [brief](phase-6/P6-02-web-sources.md) |
 | P6-04 | Search (SQLite FTS5) | S | P6-02 | done | [brief](phase-6/P6-04-search.md) |
 | P6-07b | Meteogram, hour slider and temperature profile (Windy review items 2, 3, 6) | S | P6-07a | done | [brief](phase-6/P6-07b-meteogram.md) |
+| P6-05 | Manual capture (paste a post; text kept private) | S | P6-04 | done | [brief](phase-6/P6-05-capture.md) |
 
 ## Needs McKinley (blocking or soon)
 

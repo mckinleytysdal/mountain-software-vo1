@@ -657,6 +657,43 @@ MIGRATIONS: list[str] = [
     );
     CREATE TABLE search_meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);
     """,
+    # 19: P6-05, posts McKinley captures by hand (pasted text): metadata and rule facts; the text stays in data/raw/captures/
+    """
+    INSERT INTO data_sources (source_id, name, url, licence, terms_note) VALUES
+    ('manual_capture', 'Posts captured by hand (pasted from social media, forums or email)',
+     'https://github.com/mckinleytysdal/mountain-software-vo1/blob/main/docs/decisions.md',
+     'Other people''s words: private, kept on this PC',
+     'The pasted text stays in git-ignored data/raw/captures/; the database keeps link, platform, author as shown, dates, and rule-extracted facts with at most a 200-character quote. Never published or committed.');
+
+    CREATE TABLE captures (
+        capture_id      INTEGER PRIMARY KEY,
+        sha256          TEXT NOT NULL UNIQUE,
+        captured_utc    TEXT NOT NULL,
+        url             TEXT,
+        platform        TEXT NOT NULL,
+        author          TEXT,
+        posted_date     TEXT,
+        observed_date   TEXT,
+        peak_id         TEXT REFERENCES peaks(peak_id),
+        note            TEXT,
+        raw_path        TEXT NOT NULL,
+        n_chars         INTEGER NOT NULL,
+        method_version  TEXT NOT NULL
+    );
+
+    CREATE TABLE capture_facts (
+        capture_id       INTEGER NOT NULL REFERENCES captures(capture_id) ON DELETE CASCADE,
+        rule_id          TEXT NOT NULL,
+        rule_version     TEXT NOT NULL,
+        label            TEXT NOT NULL,
+        quote            TEXT NOT NULL CHECK (length(quote) <= 200),
+        peak_id          TEXT REFERENCES peaks(peak_id),
+        peak_how         TEXT,
+        peak_distance_m  REAL,
+        method_version   TEXT NOT NULL,
+        PRIMARY KEY (capture_id, rule_id)
+    );
+    """,
 ]
 
 

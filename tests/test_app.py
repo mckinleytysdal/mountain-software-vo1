@@ -205,3 +205,12 @@ def test_peak_page_meteogram_hour_slider_and_profile(fixture_db):
     assert "Freezing level known for" in caps and "inversion" in caps
     at.select_slider(key="mm_hour").set_value("2026-12-19T02:00:00Z").run()
     assert not at.exception
+
+
+def test_input_page_captures_a_post(fixture_db, tmp_path):
+    at = _app(fixture_db, "3_Input.py", capture_folder=str(tmp_path / "cap"))
+    at.text_area(key="c_text").set_value("Invented post. Wind slab on the east side of the col.")
+    next(b for b in at.button if b.label == "Capture").click().run()
+    assert not at.exception
+    assert any("Capture 1 saved" in s.value for s in at.success)
+    assert any((tmp_path / "cap").glob("*.txt"))

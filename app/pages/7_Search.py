@@ -14,8 +14,10 @@ from mountain_software import search as sr  # noqa: E402
 
 conn, db_path = setup_page("Search")
 
-KIND_LABEL = {"peak": "Peak", "web_report": "Web report", "min_report": "MIN report", "observation": "Observation"}
-PLURAL = {"peak": "peaks", "web_report": "web reports", "min_report": "MIN reports", "observation": "observations"}
+KIND_LABEL = {"peak": "Peak", "web_report": "Web report", "min_report": "MIN report", "observation": "Observation",
+              "capture": "Captured post"}
+PLURAL = {"peak": "peaks", "web_report": "web reports", "min_report": "MIN reports", "observation": "observations",
+          "capture": "captured posts"}
 
 
 def page_search(conn) -> None:

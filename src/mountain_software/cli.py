@@ -520,6 +520,51 @@ def cmd_search(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_capture_add(args: argparse.Namespace) -> int:
+    from . import capture as cp
+
+    if bool(args.text) == bool(args.file):
+        print("give the post as --text or --file (one of them)")
+        return 2
+    text = args.text or Path(args.file).read_text(encoding="utf-8")
+    conn = db.connect(args.db)
+    try:
+        saved = cp.add(conn, text, url=args.url, platform=args.platform, author=args.author, posted=args.posted,
+                       observed=args.trip_date, peak_id=args.peak, note=args.note, raw_dir=Path(args.raw_dir))
+    except cp.CaptureError as exc:
+        print(f"not saved: {exc}")
+        return 2
+    print(f"capture {saved.capture_id} {'saved' if saved.new else 'updated (same text as before)'}; "
+          f"text kept privately in {saved.raw_path}")
+    for f in saved.facts:
+        print(f"  {f.label:9} {f.peak_id or '-':20} ({f.peak_how or 'no peak'})  \"{f.quote}\"")
+    if not saved.facts:
+        print("  no wind facts found by the phrase rules")
+    return 0
+
+
+def cmd_capture_list(args: argparse.Namespace) -> int:
+    from . import capture as cp
+
+    conn = db.connect(args.db)
+    rows = cp.recent(conn, args.limit)
+    for c in rows:
+        when = c["observed_date"] or c["posted_date"] or c["captured_utc"][:10]
+        print(f"{c['capture_id']:4}  {when}  {c['platform']:9} {c['author'] or '-':20} {c['url'] or ''}")
+        for f in c["facts"]:
+            print(f"        {f['label']:9} {f['peak_id'] or '-':20} \"{f['quote']}\"")
+    print(f"{len(rows)} captures shown")
+    return 0
+
+
+def cmd_capture_reextract(args: argparse.Namespace) -> int:
+    from . import capture as cp
+
+    n, f = cp.reextract(db.connect(args.db))
+    print(f"{n} captures re-read, {f} facts")
+    return 0
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="mountain", description="Mountain Software research pipeline")
     parser.add_argument("--db", default=str(db.DEFAULT_DB_PATH), help="SQLite database path")
@@ -663,9 +708,28 @@ def build_parser() -> argparse.ArgumentParser:
     wc.add_argument("--registry", default="data/sources/web_sources.toml")
     wc.add_argument("--raw-dir", default="data/raw/web")
     wc.set_defaults(func=cmd_web_crawl)
+    cap = sub.add_parser("capture", help="posts you paste by hand (private; facts by the phrase rules)").add_subparsers(
+        dest="action", required=True)
+    ca = cap.add_parser("add", help="store one pasted post: text kept privately in data/raw/captures/, facts in the database")
+    ca.add_argument("--text")
+    ca.add_argument("--file", help="a UTF-8 text file holding the post")
+    ca.add_argument("--url")
+    ca.add_argument("--platform", default="other", choices=("facebook", "instagram", "forum", "email", "website", "other"))
+    ca.add_argument("--author")
+    ca.add_argument("--posted", help="YYYY-MM-DD the post was published")
+    ca.add_argument("--trip-date", help="YYYY-MM-DD the poster was out")
+    ca.add_argument("--peak", help="peak_id, when the post is about one peak")
+    ca.add_argument("--note")
+    ca.add_argument("--raw-dir", default="data/raw/captures")
+    ca.set_defaults(func=cmd_capture_add)
+    cl = cap.add_parser("list", help="newest captures with their facts")
+    cl.add_argument("--limit", type=int, default=20)
+    cl.set_defaults(func=cmd_capture_list)
+    cr = cap.add_parser("reextract", help="facts again from every capture's saved text (after a rule change)")
+    cr.set_defaults(func=cmd_capture_reextract)
     se = sub.add_parser("search", help="search peaks, web reports, MIN reports and observations (titles, places, quotes)")
     se.add_argument("query", nargs="+", help="words that must all appear; word* matches a prefix")
-    se.add_argument("--kind", choices=("peak", "web_report", "min_report", "observation"))
+    se.add_argument("--kind", choices=("peak", "web_report", "min_report", "observation", "capture"))
     se.add_argument("--peak", help="only results tied to this peak_id")
     se.add_argument("--since", help="only results dated on or after YYYY-MM-DD")
     se.add_argument("--limit", type=int, default=20)

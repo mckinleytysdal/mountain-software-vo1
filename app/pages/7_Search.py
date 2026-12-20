@@ -15,13 +15,14 @@ from mountain_software import search as sr  # noqa: E402
 conn, db_path = setup_page("Search")
 
 KIND_LABEL = {"peak": "Peak", "web_report": "Web report", "min_report": "MIN report", "observation": "Observation"}
+PLURAL = {"peak": "peaks", "web_report": "web reports", "min_report": "MIN reports", "observation": "observations"}
 
 
 def page_search(conn) -> None:
     st.header("Search the mountain network")
     n = sr.counts(conn)
     st.caption("Searches titles, places, authors and the short quotes behind each fact: "
-               + ", ".join(f"{n.get(k, 0)} {KIND_LABEL[k].lower()}s" for k in sr.KINDS)
+               + ", ".join(f"{n.get(k, 0)} {PLURAL[k]}" for k in sr.KINDS)
                + ". Report text is never stored, so it is not searched; follow the link to read a report.")
     q = st.text_input("Words (all must appear; word* matches a start)", key="search_q",
                       placeholder="wind slab temple")

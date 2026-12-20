@@ -8,7 +8,8 @@ import pytest
 st_testing = pytest.importorskip("streamlit.testing.v1")
 ROOT = Path(__file__).resolve().parents[1]
 HOME = str(ROOT / "app/Home.py")
-PAGES = ["1_Overview.py", "2_Peak.py", "3_Input.py", "4_Research.py", "5_Data_health.py", "6_Decisions.py"]
+PAGES = ["1_Overview.py", "2_Peak.py", "3_Input.py", "4_Research.py", "5_Data_health.py", "6_Decisions.py",
+         "7_Search.py"]
 
 
 def _app(db_path, page=None, **state):
@@ -130,6 +131,13 @@ def test_data_health_keeps_the_run_buttons(fixture_db):
     labels = {b.label for b in at.button}
     assert {"Load routes", "Weather cells", "Avalanche Canada forecasts", "Ridge-top stations", "Evaluate B0 vs M1",
             "Run tests"} <= labels
+
+
+def test_search_page_finds_the_min_quote(fixture_db):
+    at = _app(fixture_db, "7_Search.py", search_q="wind slab")
+    assert not at.exception
+    assert any("Report a" in m.value for m in at.markdown)
+    assert any("[Wind] [slab]" in c.value for c in at.caption)
 
 
 def test_pages_hold_no_sql():

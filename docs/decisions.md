@@ -855,3 +855,20 @@ GPS track link (route area, not the summit), so a peak named in the title or quo
 nearest-summit match. Shared adapter code moved to `web/store.py`; MCR behaves as before.
 SummitPost was rechecked: `/terms-of-use/`, `/terms/` and `/legal/` return an empty page, so it
 stays parked; Bob Spirko is unchanged.
+
+**D81. Search is SQLite FTS5 over what is stored; search by meaning waits (P6-04, 2026-12-20).**
+D76 planned FTS5 plus sqlite-vec embeddings from a local model. FTS5 is built: one virtual table
+(migration 18) holding peaks, web reports, MIN reports and observations, each with its title,
+place, author and the quotes behind its facts, Porter-stemmed ("load" finds "loading") with
+accents ignored. Every word of a query must appear; a trailing `*` is a prefix; the words are
+quoted before they reach FTS5, so no query can be an operator or a syntax error. Results rank by
+BM25 with titles weighted 3 to 1. The index is a rebuildable copy, not a source: it is rebuilt
+whenever a signature of the source tables' counts and newest times changes, which takes well
+under a second at today's size (about 400 rows live, a few thousand once Explor8ion is read), so
+it never goes stale and needs no scheduler. Embeddings are deferred, for three reasons: report
+text is never stored (D78), so a vector index would only hold titles and 200-character quotes,
+where stemmed words already find what matters; Explor8ion's text may not go to a model at all
+(D80); and no embedding model is installed in LM Studio yet. When P6-03 reads the full text of
+model-allowed sources, embeddings of that text (not the text) can be added; at a few thousand
+rows, plain cosine similarity over stored vectors with numpy is enough, so sqlite-vec is not
+needed until the corpus is far larger.

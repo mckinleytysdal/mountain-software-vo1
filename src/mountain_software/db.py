@@ -649,6 +649,14 @@ MIGRATIONS: list[str] = [
 
     ALTER TABLE web_reports ADD COLUMN observed_date TEXT;
     """,
+    # 18: P6-04, full-text search index (a rebuildable copy of titles, metadata and quotes) and its signature
+    """
+    CREATE VIRTUAL TABLE search_index USING fts5(
+        kind UNINDEXED, ref UNINDEXED, peak_id UNINDEXED, day UNINDEXED, url UNINDEXED,
+        title, body, tokenize = 'porter unicode61 remove_diacritics 2'
+    );
+    CREATE TABLE search_meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);
+    """,
 ]
 
 

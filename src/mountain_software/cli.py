@@ -501,6 +501,25 @@ def cmd_web_facts(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_search(args: argparse.Namespace) -> int:
+    from . import search as sr
+
+    conn = db.connect(args.db)
+    if args.rebuild:
+        sr.ensure_index(conn, force=True)
+    hits = sr.search(conn, " ".join(args.query), kind=args.kind, peak_id=args.peak, since=args.since, limit=args.limit)
+    for h in hits:
+        where = f" · {h.peak_id}" if h.peak_id else ""
+        print(f"{h.day or '':10}  {h.kind:11} {h.title}{where}")
+        if h.snippet:
+            print(f"    {h.snippet}")
+        if h.url:
+            print(f"    {h.url}")
+    n = sr.counts(conn)
+    print(f"{len(hits)} results; index holds " + ", ".join(f"{n.get(k, 0)} {k}" for k in sr.KINDS))
+    return 0
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="mountain", description="Mountain Software research pipeline")
     parser.add_argument("--db", default=str(db.DEFAULT_DB_PATH), help="SQLite database path")
@@ -644,6 +663,14 @@ def build_parser() -> argparse.ArgumentParser:
     wc.add_argument("--registry", default="data/sources/web_sources.toml")
     wc.add_argument("--raw-dir", default="data/raw/web")
     wc.set_defaults(func=cmd_web_crawl)
+    se = sub.add_parser("search", help="search peaks, web reports, MIN reports and observations (titles, places, quotes)")
+    se.add_argument("query", nargs="+", help="words that must all appear; word* matches a prefix")
+    se.add_argument("--kind", choices=("peak", "web_report", "min_report", "observation"))
+    se.add_argument("--peak", help="only results tied to this peak_id")
+    se.add_argument("--since", help="only results dated on or after YYYY-MM-DD")
+    se.add_argument("--limit", type=int, default=20)
+    se.add_argument("--rebuild", action="store_true", help="rebuild the index first (it also rebuilds itself on change)")
+    se.set_defaults(func=cmd_search)
     wr = web.add_parser("reparse", help="facts again from cached raw pages after a rule change (no requests)")
     wr.add_argument("--source", default="all")
     wr.add_argument("--registry", default="data/sources/web_sources.toml")

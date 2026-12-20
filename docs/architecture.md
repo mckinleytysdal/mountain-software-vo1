@@ -46,15 +46,16 @@ is committed.
 | `labels/` | `rules.py` (text and ticked-field rules, negation per clause), `match.py` (nearest route or summit-grid point within 2 km), `candidates.py` (propose, review, stats), `promote.py` (accepted labels to observations); `mountain labels propose/stats/promote`, app page Review labels | built (P3-02) |
 | `conditions/` | `summary.py`: per-peak summary as known at a time (`mountain conditions summary`), no look-ahead; `brief.py`: template brief, every sentence with evidence (`mountain conditions brief`); `compare.py`: every peak side by side (`mountain conditions compare`) | built (P4-01, P4-02, P4-04) |
 | `web/` | public mountain reports (D78): `registry.py` (`data/sources/web_sources.toml`, which sites may be crawled and why), `polite.py` (robots.txt, Crawl-delay, at least 5 s per host, named User-Agent), `store.py` (logged fetch and report writer every adapter shares), `mcr.py` (Mountain Conditions Report adapter), `explor8ion.py` (Explor8ion trip reports, reference use only, P6-02), `facts.py` (P3-02 rules, 200-character quotes, peak by name or nearest summit), `cadence.py` (daily, every 6 h when a storm is forecast); `mountain web sources/crawl/facts` | built (P6-01, P6-02) |
+| `search.py` | full-text search (D81): FTS5 index over peaks, web reports, MIN reports and observations (titles, places, quotes), rebuilt on change; `mountain search`, app page Search | built (P6-04) |
 | `evaluation/` | `dataset.py` (labels joined to B0/M1 computed as of the observation), `splits.py` (chronological with embargo, leave one region out), `score.py` (AUC, balanced accuracy, paired bootstrap), `report.py` (`mountain evaluate` writes `docs/research-log/<date>-b0-vs-m1.md`) | built (P4-03) |
 
 ## Tables
 
-Existing (migrations 1 to 17): `regions`, `peaks` (with summit point since 9), `peak_points`, `peak_point_cells`,
+Existing (migrations 1 to 18): `regions`, `peaks` (with summit point since 9), `peak_points`, `peak_point_cells`,
 `peak_terrain_features`, `data_sources`, `source_runs`, `avcan_areas`, `avcan_forecasts`, `peak_forecast_areas`, `min_submissions`, `label_candidates`, `routes`, `route_sources`, `route_points`,
 `weather_cells`, `route_point_cells`, `weather_fetches`, `forecast_snapshots` (with `quality_flag` since 10),
 `dem_sources`, `terrain_features`, `route_point_sx`, `exposure_scores`, `peak_point_sx`, `peak_exposure_scores`, `observations`,
-`observation_evidence`, `stations`, `station_obs`, `station_cells`, `web_fetches`, `web_reports` (with `observed_date` since 17), `web_facts`, `mm_fetches`, `mm_levels`, `mm_surface`.
+`observation_evidence`, `stations`, `station_obs`, `station_cells`, `web_fetches`, `web_reports` (with `observed_date` since 17), `web_facts`, `mm_fetches`, `mm_levels`, `mm_surface`, `search_index` (FTS5, rebuildable), `search_meta`.
 
 Planned (one migration per task, numbers assigned when built):
 

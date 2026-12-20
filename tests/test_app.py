@@ -181,3 +181,27 @@ def test_relative_database_path_is_read_from_the_repository():
     from common import resolve
 
     assert resolve("data/processed/x.sqlite") == ROOT / "data/processed/x.sqlite"
+
+
+def test_peak_page_meteogram_hour_slider_and_profile(fixture_db):
+    """P6-07b: four-model meteogram, freezing level against the summit, hour slider, temperature profile."""
+    from mountain_software import db
+    from mountain_software.weather import multimodel as mm
+    from test_multimodel import NOW, FakeApi
+
+    conn = db.connect(fixture_db)
+    mm.collect(conn, FakeApi(), raw_dir=fixture_db.parent / "raw", peak_ids=["sir_douglas"], now=NOW)
+    conn.close()
+    at = st_testing.AppTest.from_file(HOME, default_timeout=90)
+    at.session_state["db"] = str(fixture_db)
+    at.run()
+    at.switch_page("pages/2_Peak.py")
+    at.query_params["peak"] = "sir_douglas"
+    at.query_params["as_of"] = "2026-12-19T00"
+    at.run()
+    assert not at.exception
+    assert at.select_slider(key="mm_hour").value == "2026-12-19T00:00:00Z"
+    caps = " ".join(c.value for c in at.caption)
+    assert "Freezing level known for" in caps and "inversion" in caps
+    at.select_slider(key="mm_hour").set_value("2026-12-19T02:00:00Z").run()
+    assert not at.exception

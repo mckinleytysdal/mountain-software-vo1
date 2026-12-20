@@ -253,6 +253,54 @@ def table(conn: sqlite3.Connection, peak_id: str, elev_m: float | None = None, s
     return out, {"peak": peak[0], "elev_m": z, "fetched_utc": fetched}
 
 
+def meteogram_rows(hours: list[Hour]) -> list[dict]:
+    """One row per hour and model for the Peak page meteogram (P6-07b): values at summit height,
+    freezing level, hourly and running total snowfall per model. A model's running total starts at
+    the first hour shown; a missing hour adds nothing."""
+    totals: dict[str, float] = {}
+    rows = []
+    for h in hours:
+        for m in h.models:
+            totals[m.model] = totals.get(m.model, 0.0) + (m.snowfall_cm or 0.0)
+            rows.append({"valid_utc": h.valid_time_utc, "model": MODEL_LABELS[m.model],
+                         "temperature_c": m.temperature_c, "wind_kmh": m.wind_kmh, "wind_from_deg": m.wind_from_deg,
+                         "wind_from": compass(m.wind_from_deg), "freezing_level_m": m.freezing_level_m,
+                         "freezing_note": m.freezing_note, "snowfall_cm": m.snowfall_cm,
+                         "snowfall_total_cm": round(totals[m.model], 2)})
+    return rows
+
+
+def freezing_gaps(rows: list[dict]) -> str:
+    """One sentence on the freezing level for the meteogram caption: where it is known, and how many
+    model-hours have it out of the models' range (below the lowest or above the highest level)."""
+    below = [r for r in rows if r["freezing_level_m"] is None and r["freezing_note"].startswith("below")]
+    above = [r for r in rows if r["freezing_level_m"] is None and r["freezing_note"].startswith("above")]
+    known = len(rows) - len(below) - len(above)
+    parts = [f"Freezing level known for {known} of {len(rows)} model-hours"
+             + ("; dashed line: the summit." if known else ", so no freezing-level chart is drawn.")]
+    if below:
+        hs = [float(r["freezing_note"].split()[1]) for r in below]
+        parts.append(f"In {len(below)} it is below the lowest level the model gives ({min(hs):.0f} to {max(hs):.0f} m), "
+                     "so it is left out, not guessed.")
+    if above:
+        parts.append(f"In {len(above)} it is above the highest level, so it is left out.")
+    return " ".join(parts)
+
+
+def profile(conn: sqlite3.Connection, peak_id: str, valid_time_utc: str) -> list[dict]:
+    """Temperature and wind on each pressure level, per model, at one hour of the newest fetch
+    (a sounding-style profile, P6-07b). Heights are each model's own level heights."""
+    fid = conn.execute("SELECT MAX(fetch_id) FROM mm_levels WHERE peak_id = ?", (peak_id,)).fetchone()[0]
+    if fid is None:
+        return []
+    return [{"model": MODEL_LABELS[m], "level_hpa": hpa, "height_m": hgt, "temperature_c": tc, "wind_kmh": w,
+             "wind_from_deg": d, "wind_from": compass(d)}
+            for m, hpa, hgt, tc, w, d in conn.execute(
+                """SELECT model, level_hpa, height_m, temperature_c, wind_kmh, wind_from_deg FROM mm_levels
+                   WHERE fetch_id = ? AND peak_id = ? AND valid_time_utc = ? ORDER BY model, height_m""",
+                (fid, peak_id, valid_time_utc))]
+
+
 def compass(deg: float | None) -> str:
     if deg is None:
         return "-"

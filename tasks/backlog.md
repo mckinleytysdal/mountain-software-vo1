@@ -63,6 +63,7 @@ search, manual capture, time-decay hypotheses, Windy-inspired views. Briefs are 
 | P6-07a | Four models at summit height (meteoblue / Mountain-Forecast style, open data) | S | P5-05 | done | [brief](phase-6/P6-07a-summit-models.md) |
 | P6-02 | Open-web report sources (Explor8ion first) | M | P6-01 | doing | [brief](phase-6/P6-02-web-sources.md) |
 | P6-04 | Search (SQLite FTS5) | S | P6-02 | done | [brief](phase-6/P6-04-search.md) |
+| P6-07b | Meteogram, hour slider and temperature profile (Windy review items 2, 3, 6) | S | P6-07a | done | [brief](phase-6/P6-07b-meteogram.md) |
 
 ## Needs McKinley (blocking or soon)
 
@@ -104,5 +105,8 @@ McKinley's direction, 2026-12-17 (needs a short grill before any of it is design
 - **"AI thoughts".** v1 has no LLM calls (SPEC section 2). In v1 the reasoning shown is the
   rule and template trail; an LLM-written explanation is an upgrade (roadmap), and must stay
   labelled as model text, never as a verified observation.
+- **Wind particles on the map** (Windy review item 5, after P6-07b). Needs a decision on the
+  library (leaflet-velocity-ts or maplibre-gl-wind; Streamlit has neither built in, so it means a
+  custom component) and on serving the HRDPS u/v grid to the browser. Visual context only.
 - **Platform.** Web first (works on iPhone in Safari); a Windows app wrapper or iPhone app
   later. Decide at P5 (grill first).

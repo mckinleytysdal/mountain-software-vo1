@@ -91,6 +91,9 @@ def exposure_map(conn, peak: str, run: dict | None, summit_run: dict | None = No
                "danger-scale colours. Hover a point for its elevation, aspect, landform, M1, B0 and data age.")
 
 
+MODEL_COLOURS = ["#4c78a8", "#72b7b2", "#b279a2", "#9d755d"]  # neutral categorical: nothing like the danger scale
+
+
 def summit_models(conn, peak: str, as_of: datetime) -> None:
     from mountain_software.weather import multimodel as mm
 
@@ -99,24 +102,55 @@ def summit_models(conn, peak: str, as_of: datetime) -> None:
     if not hours:
         st.info("No multi-model forecast stored for this peak and time. `uv run mountain weather summit-models` fetches it.")
         return
-    rows = [{"valid_utc": h.valid_time_utc, "model": mm.MODEL_LABELS[m.model], "temperature_c": m.temperature_c,
-             "wind_kmh": m.wind_kmh, "wind_from_deg": m.wind_from_deg, "freezing_level_m": m.freezing_level_m}
-            for h in hours for m in h.models]
-    df = pd.DataFrame(rows)
+    z = meta["elev_m"]
+    df = pd.DataFrame(mm.meteogram_rows(hours))
     df["valid_utc"] = pd.to_datetime(df["valid_utc"])
-    base = alt.Chart(df).encode(x=alt.X("valid_utc:T", title="UTC"), color=alt.Color(
-        "model:N", title="model",
-        # neutral categorical colours: nothing that reads like the avalanche danger scale
-        scale=alt.Scale(domain=list(mm.MODEL_LABELS.values()), range=["#4c78a8", "#72b7b2", "#b279a2", "#9d755d"])))
-    st.altair_chart(base.mark_line().encode(y=alt.Y("wind_kmh:Q", title=f"wind at {meta['elev_m']:.0f} m, km/h"),
-                                            tooltip=["valid_utc:T", "model:N", "wind_kmh:Q", "wind_from_deg:Q"]),
+    colour = alt.Color("model:N", title="model", scale=alt.Scale(domain=list(mm.MODEL_LABELS.values()), range=MODEL_COLOURS))
+    base = alt.Chart(df).encode(x=alt.X("valid_utc:T", title="UTC"), color=colour)
+    st.altair_chart(base.mark_line().encode(y=alt.Y("wind_kmh:Q", title=f"wind at {z:.0f} m, km/h"),
+                                            tooltip=["valid_utc:T", "model:N", "wind_kmh:Q", "wind_from:N"]),
                     width="stretch")
-    st.altair_chart(base.mark_line().encode(y=alt.Y("temperature_c:Q", title=f"temperature at {meta['elev_m']:.0f} m, C"),
-                                            tooltip=["valid_utc:T", "model:N", "temperature_c:Q", "freezing_level_m:Q"]),
+    st.altair_chart(base.mark_line().encode(y=alt.Y("temperature_c:Q", title=f"temperature at {z:.0f} m, C"),
+                                            tooltip=["valid_utc:T", "model:N", "temperature_c:Q"]),
                     width="stretch")
+    # Freezing level in metres against the summit (Windy shows it in pressure units; D82).
+    summit = alt.Chart(pd.DataFrame({"y": [z], "label": [f"summit {z:.0f} m"]}))
+    fz = base.mark_line(point=True).encode(y=alt.Y("freezing_level_m:Q", title="freezing level, m"),
+                                           tooltip=["valid_utc:T", "model:N", "freezing_level_m:Q", "freezing_note:N"])
+    st.caption(mm.freezing_gaps(mm.meteogram_rows(hours)))
+    if df["freezing_level_m"].notna().any():
+        st.altair_chart(fz + summit.mark_rule(strokeDash=[4, 4], color="#7d8590").encode(y="y:Q")
+                        + summit.mark_text(align="left", dx=4, dy=-6, color="#7d8590").encode(y="y:Q", text="label:N"),
+                        width="stretch")
+    st.altair_chart(base.mark_line(interpolate="step-after").encode(
+        y=alt.Y("snowfall_total_cm:Q", title="model snowfall since the first hour shown, cm"),
+        tooltip=["valid_utc:T", "model:N", "snowfall_cm:Q", "snowfall_total_cm:Q"]), width="stretch")
     st.caption(f"ECMWF IFS, GFS, ICON and GEM through Open-Meteo, fetched {meta['fetched_utc']}; free-air values "
-               "interpolated between pressure levels to the summit height, not conditions on a slope. Where the lines "
-               "spread apart the models disagree, so the forecast is less certain. Weather data by Open-Meteo.com.")
+               "interpolated between pressure levels to the summit height, not conditions on a slope. Snowfall is each "
+               "model's own estimate at its grid point, not a measured depth. Where the lines spread apart the models "
+               "disagree, so the forecast is less certain. Weather data by Open-Meteo.com.")
+
+    st.markdown("**One hour, every model**")
+    times = [h.valid_time_utc for h in hours]
+    pick = st.select_slider("Forecast hour (UTC)", options=times, value=times[0], format_func=lambda t: t[:16].replace("T", " "),
+                            key="mm_hour")
+    one = df[df["valid_utc"] == pd.Timestamp(pick)].copy()
+    one["freezing_level"] = [f"{v:.0f} m" if pd.notna(v) else n.split(" (")[0]
+                             for v, n in zip(one["freezing_level_m"], one["freezing_note"], strict=True)]
+    st.dataframe(one[["model", "temperature_c", "wind_kmh", "wind_from", "freezing_level", "snowfall_cm"]].round(1),
+                 hide_index=True)
+    prof = pd.DataFrame(mm.profile(conn, peak, pick))
+    if not prof.empty:
+        lines = alt.Chart(prof).mark_line(point=True).encode(
+            x=alt.X("temperature_c:Q", title="temperature, C"), y=alt.Y("height_m:Q", title="height, m"),
+            color=colour, order="height_m:Q",
+            tooltip=["model:N", "level_hpa:Q", "height_m:Q", "temperature_c:Q", "wind_kmh:Q", "wind_from:N"])
+        zero = alt.Chart(pd.DataFrame({"x": [0]})).mark_rule(strokeDash=[2, 2], color="#7d8590").encode(x="x:Q")
+        st.altair_chart(lines + zero + summit.mark_rule(strokeDash=[4, 4], color="#7d8590").encode(y="y:Q"),
+                        width="stretch")
+        st.caption("Temperature on the 850, 700, 600 and 500 hPa levels at this hour, at each model's own level "
+                   "heights. Dashed: the summit and 0 C. Where temperature rises with height there is an inversion: a "
+                   "cold valley under a warmer ridge.")
 
 
 def peak_page(conn) -> None:

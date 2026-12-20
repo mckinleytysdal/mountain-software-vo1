@@ -872,3 +872,18 @@ where stemmed words already find what matters; Explor8ion's text may not go to a
 model-allowed sources, embeddings of that text (not the text) can be added; at a few thousand
 rows, plain cosine similarity over stored vectors with numpy is enough, so sqlite-vec is not
 needed until the corpus is far larger.
+
+**D82. Meteogram, hour slider and temperature profile on the Peak page (P6-07b, 2026-12-20).**
+Three items from the Windy review, from the four-model data of P6-07a, no new source. Freezing
+level is drawn in metres against a dashed summit line, because Windy's airgram shows it in
+pressure units, which its own users find hard to read. When a model's freezing level is below
+its lowest level (850 hPa, about 1,300 to 1,450 m) or above its highest, it is left out and
+counted in one sentence ("known for 0 of 160 model-hours; in 160 it is below ..."), not drawn at
+a guessed height; in midwinter that is every hour, so no freezing-level chart is drawn at all.
+Snowfall is shown as each model's running total from the first hour shown, which answers "how
+much by when" better than hourly bars, and is labelled as a model estimate, not a measured depth.
+The hour slider picks one forecast hour: a table of all four models, and a temperature profile on
+the four pressure levels at each model's own level heights, with the summit and 0 C dashed, so
+an inversion (a cold valley under a warmer ridge) is visible. Colours are the same neutral
+categorical set as P6-07a. Wind particles (item 5) need a map-library and data-serving decision
+and are left in the backlog's Ideas.

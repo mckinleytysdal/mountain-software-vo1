@@ -114,3 +114,29 @@ def test_cli_prints_the_table(peaks, tmp_path, capsys, monkeypatch):
     assert "12 peaks" in capsys.readouterr().out
     assert cli.main(["--db", str(db_path), "weather", "summit", "--peak", "p00", "--start", "2026-12-19T00:00Z"]) == 0
     assert "Peak 0 at 3425 m" in capsys.readouterr().out
+
+
+def test_meteogram_rows_add_up_snow_per_model_and_profile_reads_levels(peaks, tmp_path):
+    mm.collect(peaks, FakeApi(), raw_dir=tmp_path, peak_ids=["p00"], now=NOW)
+    hours, _ = mm.table(peaks, "p00", start=NOW, hours=3)
+    rows = mm.meteogram_rows(hours)
+    assert len(rows) == 3 * 4
+    gfs = [r for r in rows if r["model"] == "GFS"]
+    assert [r["snowfall_total_cm"] for r in gfs] == pytest.approx([0.2, 0.4, 0.6])
+    assert {r["wind_from"] for r in gfs} == {"W"}  # 260 to 280 degrees at 3,425 m
+    prof = mm.profile(peaks, "p00", "2026-12-19T01:00:00Z")
+    assert len(prof) == 4 * 4  # four models, four levels
+    ecmwf = [r for r in prof if r["model"] == "ECMWF IFS"]
+    assert [r["height_m"] for r in ecmwf] == [1450.0, 2850.0, 4000.0, 5500.0]
+    assert ecmwf[0]["temperature_c"] == 2.0
+    assert mm.profile(peaks, "p11", "2026-12-19T01:00:00Z") == []  # nothing fetched for that peak
+
+
+def test_freezing_gaps_sentence_counts_instead_of_listing():
+    rows = [{"freezing_level_m": 1600.0, "freezing_note": "from levels"},
+            {"freezing_level_m": None, "freezing_note": "below 1303 m (850 hPa already below 0 C)"},
+            {"freezing_level_m": None, "freezing_note": "below 1450 m (850 hPa already below 0 C)"},
+            {"freezing_level_m": None, "freezing_note": "above 5500 m"}]
+    s = mm.freezing_gaps(rows)
+    assert s.startswith("Freezing level known for 1 of 4 model-hours")
+    assert "In 2 it is below the lowest level the model gives (1303 to 1450 m)" in s and "In 1 it is above" in s

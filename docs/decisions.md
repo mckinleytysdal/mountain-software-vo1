@@ -855,6 +855,15 @@ GPS track link (route area, not the summit), so a peak named in the title or quo
 nearest-summit match. Shared adapter code moved to `web/store.py`; MCR behaves as before.
 SummitPost was rechecked: `/terms-of-use/`, `/terms/` and `/legal/` return an empty page, so it
 stays parked; Bob Spirko is unchanged.
+Live run (2026-12-20): one full crawl with `--history 1000` read the trip list and 934 trips
+(1999-06-15 to 2026-10-31) in 945 requests at about one page every 20 s. Seven pages failed when
+the home network dropped (DNS errors), so the command exited 1; a second run fetched them, because
+the crawl reads only trips not yet stored. 678 trips carry a map point. After a reparse with the
+v2 rules (no new requests), the phrase rules found 198 facts in 173 trips: 174 loaded, 21
+scoured, 3 mixed. Only 29 facts are tied to a peak, across 19 of our peaks; most trips are on
+peaks outside the list. A spot check of 15 random facts found 13 about snow and 2 not (a canoe
+that "drifted", a pillow), so roughly one Explor8ion fact in seven may be noise until someone
+reviews them. The rules are left as they are; exploratory numbers, not a precision estimate.
 
 **D81. Search is SQLite FTS5 over what is stored; search by meaning waits (P6-04, 2026-12-20).**
 D76 planned FTS5 plus sqlite-vec embeddings from a local model. FTS5 is built: one virtual table

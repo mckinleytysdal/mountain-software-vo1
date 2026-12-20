@@ -22,13 +22,13 @@ ai_extraction = true
 [[sources]]
 source_id = "web_explor8ion"
 name = "Explor8ion (Vern Dewit's trip reports)"
-base_url = "https://www.explor8ion.com"
-adapter = ""
+base_url = "https://explor8ion.com"
+adapter = "explor8ion"
 allowed = true
-terms_checked = "2026-12-19"
-terms_url = "https://www.explor8ion.com/robots.txt"
-robots = "Content-Signal: search=yes, ai-train=no, use=reference; Allow: / for other agents; blocks named AI crawlers"
-terms_summary = "Allows collection for search and reference, not AI training. So: links and rule-based facts only, never sent to a language model. Adapter not built yet."
+terms_checked = "2026-12-20"
+terms_url = "https://explor8ion.com/robots.txt"
+robots = "User-agent: * Content-Signal: search=yes, ai-train=no, use=reference; Allow: / except /search/; blocks named AI training crawlers; no Crawl-delay"
+terms_summary = "Footer: Copyright Vern Dewit. robots.txt allows collection for search (links and short excerpts) and reference, not AI training, and sets no ai-input signal. So: link, trip date, place, activity and rule-based facts with a quote of at most 200 characters; never copies or photos, never sent to a language model. /search/ is never fetched."
 crawl_delay_s = 10
 ai_extraction = false
 
@@ -54,7 +54,7 @@ allowed = false
 terms_checked = "2026-12-19"
 terms_url = ""
 robots = "content pages allowed, /api/ disallowed"
-terms_summary = "Terms page not found at the usual address; user-contributed content. Parked until the terms are read."
+terms_summary = "Terms page not found: checked again 2026-12-20, /terms-of-use/, /terms/ and /legal/ return an empty page. User-contributed content. Parked until the terms are read."
 crawl_delay_s = 10
 ai_extraction = false
 

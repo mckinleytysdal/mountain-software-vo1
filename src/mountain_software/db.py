@@ -640,6 +640,15 @@ MIGRATIONS: list[str] = [
         PRIMARY KEY (fetch_id, peak_id, model, valid_time_utc)
     );
     """,
+    # 17: P6-02, Explor8ion trip reports; a trip's date is when it was climbed, kept apart from a post date
+    """
+    INSERT INTO data_sources (source_id, name, url, licence, terms_note) VALUES
+    ('web_explor8ion', 'Explor8ion (Vern Dewit''s trip reports)', 'https://explor8ion.com/',
+     'Copyright Vern Dewit; robots.txt Content-Signal search=yes, ai-train=no, use=reference',
+     'Search and reference use only: store link, trip date, place, author and rule-extracted facts with at most a 200-character quote; never copies or photos, never sent to a language model. Raw pages stay in git-ignored data/raw/web/.');
+
+    ALTER TABLE web_reports ADD COLUMN observed_date TEXT;
+    """,
 ]
 
 

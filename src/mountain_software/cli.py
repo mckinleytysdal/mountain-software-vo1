@@ -438,7 +438,8 @@ def cmd_web_sources(args: argparse.Namespace) -> int:
 
 def cmd_web_crawl(args: argparse.Namespace) -> int:
     from .health.sources import logged_run
-    from .web import cadence, mcr
+    from .web import cadence, explor8ion, mcr
+    from .web.store import CrawlReport
     from .web.polite import PoliteFetcher
     from .web.registry import NotAllowed, load_sources, require_allowed
 
@@ -458,22 +459,42 @@ def cmd_web_crawl(args: argparse.Namespace) -> int:
         print(f"{src.source_id}: {'due' if is_due else 'not due'} ({why})")
         if not is_due:
             return 0
-    adapters = {"mcr": mcr}
+    adapters = {"mcr": mcr, "explor8ion": explor8ion}
     fetcher = PoliteFetcher(delay_s=src.delay_s)
     with logged_run(conn, src.source_id, "web crawl") as run:
-        report = run.track(mcr.CrawlReport())
+        report = run.track(CrawlReport())
         adapters[src.adapter].crawl(conn, fetcher, Path(args.raw_dir), now=now, history=args.history, report=report)
     for line in report.notes + report.errors:
         print(line)
     return 0 if not report.errors else 1
 
 
+def cmd_web_reparse(args: argparse.Namespace) -> int:
+    from .web import explor8ion, mcr
+    from .web.registry import load_sources
+
+    adapters = {"mcr": mcr, "explor8ion": explor8ion}
+    sources = load_sources(Path(args.registry))
+    ids = [s for s in sources if sources[s].adapter in adapters] if args.source == "all" else [args.source]
+    conn = db.connect(args.db)
+    bad = 0
+    for sid in ids:
+        if sid not in sources or sources[sid].adapter not in adapters:
+            print(f"{sid}: no adapter to re-read; see mountain web sources")
+            return 2
+        rep = adapters[sources[sid].adapter].reparse(conn, Path(args.raw_dir))
+        for line in rep.notes + rep.errors:
+            print(line)
+        bad += len(rep.errors)
+    return 0 if not bad else 1
+
+
 def cmd_web_facts(args: argparse.Namespace) -> int:
     conn = db.connect(args.db)
     rows = conn.execute(
-        """SELECT r.published_date, r.title, r.url, f.label, f.peak_id, f.peak_how, f.quote
+        """SELECT COALESCE(r.observed_date, r.published_date) AS d, r.title, r.url, f.label, f.peak_id, f.peak_how, f.quote
            FROM web_facts f JOIN web_reports r USING (url)
-           ORDER BY r.published_date DESC, r.url, f.rule_id LIMIT ?""", (args.limit,)).fetchall()
+           ORDER BY d DESC, r.url, f.rule_id LIMIT ?""", (args.limit,)).fetchall()
     for d, title, url, label, peak, how, quote in rows:
         print(f"{d}  {label:9} {peak or '-':22} ({how or 'no peak'})  {title}\n    \"{quote}\"\n    {url}")
     print(f"{len(rows)} facts shown")
@@ -623,6 +644,11 @@ def build_parser() -> argparse.ArgumentParser:
     wc.add_argument("--registry", default="data/sources/web_sources.toml")
     wc.add_argument("--raw-dir", default="data/raw/web")
     wc.set_defaults(func=cmd_web_crawl)
+    wr = web.add_parser("reparse", help="facts again from cached raw pages after a rule change (no requests)")
+    wr.add_argument("--source", default="all")
+    wr.add_argument("--registry", default="data/sources/web_sources.toml")
+    wr.add_argument("--raw-dir", default="data/raw/web")
+    wr.set_defaults(func=cmd_web_reparse)
     wf = web.add_parser("facts", help="newest wind facts found in stored reports, with quotes and links")
     wf.add_argument("--limit", type=int, default=30)
     wf.set_defaults(func=cmd_web_facts)

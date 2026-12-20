@@ -99,10 +99,16 @@ TEXT_RULES: tuple[TextRule, ...] = (
              "mentions a wind slab (snow deposited by wind)"),
     TextRule("text.wind_loading", "1", "loaded", _rx(r"\b(?:cross|wind)[\s-]?load(?:ed|ing)?\b"),
              "mentions wind loading or cross-loading"),
-    TextRule("text.deposit_features", "1", "loaded", _rx(r"\bcornices?\b|\bpillow(?:s|ed)?\b|\bdrift(?:s|ed|ing)?\b"),
+    # v2 (P6-02, D80): trip-report prose says "drifted off to sleep" and "my pillow"; those are not snow.
+    TextRule("text.deposit_features", "2", "loaded",
+             _rx(r"\bcornices?\b|(?<!my )(?<!camp )(?<!inflatable )\bpillow(?:s|ed)?\b"
+                 r"|\b(?:snow)?drift(?:s|ed|ing)?\b(?!\s+(?:off|away|apart|along|by|back|out|towards?|to sleep)\b)"),
              "mentions cornices, pillows or drifts (wind-deposited forms)"),
-    TextRule("text.scoured", "1", "scoured",
-             _rx(r"\b(?:wind[\s-]?)?scour(?:ed|ing)?\b|\bstripped\b|\bsastrugi\b|\bwind[\s-]?(?:hammered|pressed)\b"),
+    # v2 (P6-02, D80): "stripped" about clothing ("stripped a layer", "stripped down to a t-shirt") is not snow.
+    TextRule("text.scoured", "2", "scoured",
+             _rx(r"\b(?:wind[\s-]?)?scour(?:ed|ing)?\b"
+                 r"|\bstripped\b(?!\s+(?:off\b|down\b|a\b|my\b|our\b|layers?\b|to (?:my|our|a|t-?shirts?|base)\b))"
+                 r"|\bsastrugi\b|\bwind[\s-]?(?:hammered|pressed)\b"),
              "mentions scouring, stripped snow, sastrugi or wind-hammered snow"),
     TextRule("text.wind_affected", "1", "mixed",
              _rx(r"\bwind[\s-]?(?:affect|effect)(?:ed)?\b|\bwind[\s-]?crust(?:ed|s)?\b|\bwind[\s-]?board\b"),

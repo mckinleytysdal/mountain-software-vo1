@@ -47,6 +47,18 @@ def test_text_rule_positive_negative_negated(rule_id):
     assert rule.apply(negated) is None
 
 
+def test_v2_rules_skip_trip_report_prose_that_is_not_snow():
+    deposit, scoured = rl.RULES["text.deposit_features"], rl.RULES["text.scoured"]
+    for text in ("I drifted off to a listless sleep.", "We were drifting away from the route.",
+                 "I forgot my pillow at the car."):
+        assert deposit.apply(text) is None, text
+    for text in ("Deep snowdrifts filled the gully.", "Snow drifted in behind every rib.", "Wind pillows below the col."):
+        assert deposit.apply(text) is not None, text
+    for text in ("I stripped a layer at the col.", "We stripped down to t-shirts in the sun.", "Stripped off my shell."):
+        assert scoured.apply(text) is None, text
+    assert scoured.apply("The ridge was stripped to rock by the wind.") is not None
+
+
 def test_no_wind_effect_rule_positive_negative_and_weather_only():
     rule = rl.RULES["text.no_wind_effect"]
     assert rule.apply("Saw no wind effect to treeline.").label == "none_seen"

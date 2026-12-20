@@ -835,3 +835,23 @@ mountain. These are free-air values; nothing is downscaled to slopes, and the M1
 uses HRDPS. Peak page colours are a neutral categorical set, nothing like the danger scale.
 First live fetch: Mount Robson at 3,902 m, the four models within 2 C of each other and 45 to
 70 km/h west wind, freezing level below 1,400 m in all four.
+
+**D80. Explor8ion trip reports, for search and reference only (P6-02, 2026-12-20).** Explor8ion
+(explor8ion.com, Vern Dewit's ~930 Rockies trip reports since 1999) is the second web source.
+Its robots.txt allows every path but `/search/` and sets `Content-Signal: search=yes,
+ai-train=no, use=reference`; the footer says "Copyright Vern Dewit". Search, as the signal
+defines it, is an index of links with short excerpts; that is what we keep: link, trip date,
+place, activity, author, and the facts the P3-02 phrase rules find with a quote of at most 200
+characters. The text is never stored and never sent to a language model (`ai_extraction =
+false`), so P6-03 must skip this source. Python's `robotparser` honours only the first
+`User-agent: *` group of a robots.txt, and this file has two; the adapter never asks for
+`/search/` (the second group's only rule) and a test checks it. The site gives no Crawl-delay; the
+registry keeps 10 s. A trip's date is the day of the climb, so it goes in a new
+`web_reports.observed_date` column (migration 17), apart from `published_date` (the site shows
+none; MCR's date stays a post date). The trip list `/trips/` is one page with every trip and its
+date, so a regular crawl reads only trips from the last 60 days not yet stored, and
+`--history N` reads older ones newest first. The map point is the centre of the author's Gaia
+GPS track link (route area, not the summit), so a peak named in the title or quote wins over the
+nearest-summit match. Shared adapter code moved to `web/store.py`; MCR behaves as before.
+SummitPost was rechecked: `/terms-of-use/`, `/terms/` and `/legal/` return an empty page, so it
+stays parked; Bob Spirko is unchanged.

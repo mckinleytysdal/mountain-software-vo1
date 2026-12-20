@@ -11,16 +11,17 @@ itself goes only to git-ignored ``data/raw/web/web_mcr/``.
 
 from __future__ import annotations
 
-import hashlib
 import html as htmlmod
 import re
 import sqlite3
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
 
 from . import facts as fx
+from . import store as st
 from .polite import Disallowed, PoliteFetcher
+from .store import CrawlReport
 
 SOURCE_ID = "web_mcr"
 BASE = "https://mountainconditions.ca"
@@ -48,16 +49,6 @@ class Report:
     lat: float | None
     lon: float | None
     text: str
-
-
-@dataclass
-class CrawlReport:
-    rows_written: int = 0
-    reports_new: int = 0
-    facts: int = 0
-    pages: int = 0
-    errors: list[str] = field(default_factory=list)
-    notes: list[str] = field(default_factory=list)
 
 
 def _text(fragment: str) -> str:
@@ -110,55 +101,31 @@ def parse_report(page: str, url: str) -> Report:
     )
 
 
-def _stamp(now: datetime) -> str:
-    return now.astimezone(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
-
-
 def _fetch(conn, fetcher: PoliteFetcher, url: str, raw_dir: Path, name: str,
            clock=lambda: datetime.now(UTC)) -> tuple[int | None, str]:
-    """One logged request; the row gets the time the request finished, not the crawl's start."""
-    try:
-        status, body = fetcher.get(url)
-    except Disallowed as e:
-        conn.execute("INSERT INTO web_fetches (source_id, url, fetched_utc, note) VALUES (?, ?, ?, ?)",
-                     (SOURCE_ID, url, _stamp(clock()), str(e)))
-        raise
-    raw_path = None
-    if status == 200:
-        raw_dir.mkdir(parents=True, exist_ok=True)
-        raw = raw_dir / f"{name}.html"
-        raw.write_bytes(body)
-        raw_path = str(raw)
-    conn.execute("INSERT INTO web_fetches (source_id, url, fetched_utc, http_status, sha256, raw_path) VALUES (?, ?, ?, ?, ?, ?)",
-                 (SOURCE_ID, url, _stamp(clock()), status, hashlib.sha256(body).hexdigest(), raw_path))
-    return status, body.decode("utf-8", "replace")
+    return st.fetch_logged(conn, fetcher, SOURCE_ID, url, raw_dir, name, clock)
 
 
 def store(conn: sqlite3.Connection, rep: Report, refs: list[fx.PeakRef], now: datetime) -> int:
-    """Write one report and its facts. Returns the number of facts."""
-    conn.execute(
-        """INSERT INTO web_reports (url, source_id, report_key, title, kind, location_text, author, published_date,
-               lat, lon, fetched_utc, parser_version) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-           ON CONFLICT(url) DO UPDATE SET title = excluded.title, kind = excluded.kind,
-               location_text = excluded.location_text, author = excluded.author,
-               published_date = excluded.published_date, lat = excluded.lat, lon = excluded.lon,
-               fetched_utc = excluded.fetched_utc, parser_version = excluded.parser_version""",
-        (rep.url, SOURCE_ID, rep.nid, rep.title, rep.kind, rep.location, rep.author, rep.published_date,
-         rep.lat, rep.lon, _stamp(now), PARSER_VERSION),
-    )
-    conn.execute("DELETE FROM web_facts WHERE url = ?", (rep.url,))
-    found = fx.extract(refs, rep.text, rep.title, rep.location, rep.lat, rep.lon)
-    conn.executemany(
-        """INSERT INTO web_facts (url, rule_id, rule_version, label, quote, peak_id, peak_how, peak_distance_m, method_version)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)""",
-        [(rep.url, f.rule_id, f.rule_version, f.label, f.quote, f.peak_id, f.peak_how, f.peak_distance_m,
-          fx.METHOD_VERSION) for f in found],
-    )
-    return len(found)
+    """Write one report and its facts. Returns the number of facts. MCR's date is the post date."""
+    meta = st.ReportMeta(url=rep.url, key=rep.nid, title=rep.title, kind=rep.kind, location=rep.location,
+                         author=rep.author, published_date=rep.published_date, observed_date=None,
+                         lat=rep.lat, lon=rep.lon, text=rep.text)
+    return st.store_report(conn, SOURCE_ID, PARSER_VERSION, meta, refs, now)
+
+
+def reparse(conn: sqlite3.Connection, raw_dir: Path) -> CrawlReport:
+    """Facts again from the cached pages (after a rule change); no request is made."""
+    def rebuild(page: str, row) -> st.ReportMeta:
+        r = parse_report(page, row["url"])
+        return st.ReportMeta(url=row["url"], key=r.nid, title=r.title, kind=r.kind, location=r.location,
+                             author=r.author, published_date=r.published_date, observed_date=None,
+                             lat=r.lat, lon=r.lon, text=r.text)
+    return st.reparse(conn, SOURCE_ID, raw_dir, rebuild)
 
 
 def known_ids(conn: sqlite3.Connection) -> set[str]:
-    return {r[0] for r in conn.execute("SELECT report_key FROM web_reports WHERE source_id = ?", (SOURCE_ID,))}
+    return st.known_keys(conn, SOURCE_ID)
 
 
 def crawl(conn: sqlite3.Connection, fetcher: PoliteFetcher, raw_dir: Path, now: datetime | None = None,

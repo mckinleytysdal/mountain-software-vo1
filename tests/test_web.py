@@ -56,16 +56,14 @@ def fetcher(site, delay=10.0):
 
 # --- registry ---------------------------------------------------------------------------------
 
-def test_registry_lists_mcr_as_the_only_crawlable_source():
+def test_registry_lists_mcr_and_blocks_the_parked_sites():
     src = load_sources(REGISTRY)
     assert require_allowed(src["web_mcr"]).adapter == "mcr"
     assert src["web_mcr"].delay_s == 10
     for blocked in ("web_mountain_forecast", "web_meteoblue", "web_summitpost", "web_bobspirko"):
         with pytest.raises(NotAllowed):
             require_allowed(src[blocked])
-    with pytest.raises(NotAllowed, match="no adapter"):
-        require_allowed(src["web_explor8ion"])
-    assert src["web_explor8ion"].ai_extraction is False  # its robots.txt says ai-train=no
+    assert src["web_explor8ion"].ai_extraction is False  # its robots.txt says ai-train=no (adapter: P6-02)
     assert all(s.terms_checked for s in src.values())
 
 

@@ -10,7 +10,8 @@ Each fact keeps the rule, its label (loaded, scoured, mixed, none_seen) and a qu
 
 Peak names are matched case-sensitively as whole words, with and without "Mount"/"Mt."
 ("Mount Temple", "Mt. Temple", "Temple"). A short name shared by two peaks ("Victoria")
-goes to the one nearer the report's point.
+goes to the one nearer the report's point. A name followed by a feature word ("Brazeau
+Range", "Columbia Icefield") or after "Lake" names that feature, not the peak (v2).
 """
 
 from __future__ import annotations
@@ -22,7 +23,15 @@ from dataclasses import dataclass
 
 from ..labels.rules import TEXT_RULES
 
-METHOD_VERSION = "web-facts-v1"
+METHOD_VERSION = "web-facts-v2"
+# v2 (P6-02, D80): a peak's name followed by a feature word is that feature, not the peak
+# ("Brazeau Range", "Columbia Icefield", "Athabasca Glacier", "Robson Provincial Park").
+FEATURE_WORDS = ("Range", "Ranges", "Lake", "Lakes", "Icefield", "Icefields", "Creek", "River", "Pass", "Glacier",
+                 "Valley", "Hut", "Group", "Falls", "Meadow", "Meadows", "Trail", "Campground", "Crossing",
+                 "Provincial", "Park", "Parkway", "Highway", "Lodge", "Basin", "Station", "Junction", "Hostel",
+                 "Canyon", "Brook")
+FEATURE_AFTER = r"(?![ \t]+(?:" + "|".join(FEATURE_WORDS) + r")\b)"
+FEATURE_BEFORE = r"(?<!Lake )(?<!Grand )(?<!Grande )"
 NEAREST_M = 5000.0
 # Short forms too generic to stand alone as a peak name.
 GENERIC = {"Twin", "Peak", "Mountain", "Tower", "Dome", "Snow", "The", "North", "South", "West"}
@@ -79,7 +88,8 @@ def peak_refs(conn: sqlite3.Connection) -> list[PeakRef]:
     refs = []
     for peak_id, name, lat, lon in conn.execute("SELECT peak_id, name, summit_lat, summit_lon FROM peaks ORDER BY peak_id"):
         alts = sorted(name_variants(name), key=len, reverse=True)
-        pat = re.compile(r"(?<![\w-])(?:" + "|".join(re.escape(a) for a in alts) + r")(?![\w-])")
+        pat = re.compile(FEATURE_BEFORE + r"(?<![\w-])(?:" + "|".join(re.escape(a) for a in alts) + r")(?![\w-])"
+                         + FEATURE_AFTER)
         refs.append(PeakRef(peak_id, lat, lon, pat))
     return refs
 

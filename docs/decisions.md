@@ -900,3 +900,25 @@ Search indexes the platform, author, note and quotes, never the pasted text. Scr
 one-click browser capture are left out: the first needs a local vision model (P6-03), the second
 a small local endpoint or browser extension, which is a separate decision. Nothing in this
 module sends text anywhere; P6-03 decides how the local model reads captures.
+
+**D84. A local model proposes facts; a quote it cannot show is dropped (P6-03, 2026-12-20).**
+D76 put the phrase rules first and a local model second. The model is `openai/gpt-oss-20b` in
+LM Studio on this PC (default; any LM Studio model can be named), asked at temperature 0 for a
+JSON list of facts (label, exact quote, aspect, place) through a JSON-schema response format.
+The client refuses any address but localhost, so no text leaves the PC. A fact is kept only if
+its label is one of the four and its quote, with whitespace and curly quotes normalised, is in
+the text and 8 to 200 characters long; anything else is a fact the model made up or garbled, and
+is dropped and counted. The text is sent between markers with an instruction that it is data, as
+web pages and posts can hold text aimed at a model. Only sources whose registry entry allows a
+model are read (today the Mountain Conditions Report) plus captures (D83); Explor8ion never is
+(D80), and a test checks it. Every read is logged with its status and time, keyed by the text's
+hash, the model and the prompt version, so a rerun skips what was read and a new prompt or model
+reads everything again. Precision is measured per method on a hand-checked sample drawn with a
+fixed seed (`mountain extract sample`), with a Wilson 95 % interval, because a handful of checks
+gives a wide range. First live run (2026-12-20): 46 cached MCR reports in 121 s, 7 facts proposed,
+6 kept, 1 dropped for a quote not in the text; the rules found facts in 4 of the 46 reports, the
+model in 4, both in 3. Spot check: the model found "wind deposited snow in runnels" that the
+rules miss, and wrongly labelled a surface-hoar sentence as wind-affected; so model facts are
+proposals, not labels, until McKinley's marks give a precision. Correction to D81: LM Studio
+does have an embedding model installed (`text-embedding-nomic-embed-text-v1.5`); the other two
+reasons for deferring embeddings stand.

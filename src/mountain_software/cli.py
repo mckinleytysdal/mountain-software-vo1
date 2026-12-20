@@ -565,6 +565,60 @@ def cmd_capture_reextract(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_extract_llm(args: argparse.Namespace) -> int:
+    from .extract import llm
+
+    conn = db.connect(args.db)
+    try:
+        model = llm.LocalModel(model=args.model, base_url=args.base_url)
+    except llm.NotLocal as exc:
+        print(f"refused: {exc}")
+        return 2
+    kinds = ("web_report", "capture") if args.kind == "all" else (args.kind,)
+    rep = llm.run(conn, model, llm.texts(conn, Path(args.raw_dir), kinds), limit=args.limit)
+    for line in rep.notes:
+        print(line)
+    return 0 if not rep.failed else 1
+
+
+def cmd_extract_sample(args: argparse.Namespace) -> int:
+    from .extract import evaluate as ev
+
+    rows = ev.sample(db.connect(args.db), args.n)
+    ev.write_csv(rows, Path(args.out))
+    by = {m: sum(r["method"] == m for r in rows) for m in ("rules", "llm")}
+    print(f"wrote {len(rows)} facts to {args.out} ({by['rules']} rules, {by['llm']} local model). "
+          "Mark the correct column y or n, then run: mountain extract precision --file " + args.out)
+    return 0
+
+
+def cmd_extract_precision(args: argparse.Namespace) -> int:
+    from .extract import evaluate as ev
+
+    for p in ev.precision(Path(args.file)):
+        print(p.line())
+    return 0
+
+
+def cmd_extract_compare(args: argparse.Namespace) -> int:
+    from .extract import evaluate as ev
+
+    for k, v in ev.compare(db.connect(args.db)).items():
+        print(f"{k:18} {v}")
+    return 0
+
+
+def cmd_extract_facts(args: argparse.Namespace) -> int:
+    conn = db.connect(args.db)
+    rows = conn.execute("""SELECT f.kind, f.ref, f.label, f.aspect, f.peak_id, f.peak_how, f.quote, r.model
+                           FROM llm_facts f JOIN llm_reads r USING (read_id) ORDER BY r.read_utc DESC LIMIT ?""",
+                        (args.limit,)).fetchall()
+    for kind, ref, label, aspect, peak, how, quote, model in rows:
+        print(f"{label:9} {aspect or '-':3} {peak or '-':20} ({how or 'no peak'})  \"{quote}\"\n    {kind} {ref}  [{model}]")
+    print(f"{len(rows)} facts shown")
+    return 0
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="mountain", description="Mountain Software research pipeline")
     parser.add_argument("--db", default=str(db.DEFAULT_DB_PATH), help="SQLite database path")
@@ -727,6 +781,27 @@ def build_parser() -> argparse.ArgumentParser:
     cl.set_defaults(func=cmd_capture_list)
     cr = cap.add_parser("reextract", help="facts again from every capture's saved text (after a rule change)")
     cr.set_defaults(func=cmd_capture_reextract)
+    exa = sub.add_parser("extract", help="wind facts from a local language model, and how often each method is right").add_subparsers(
+        dest="action", required=True)
+    el = exa.add_parser("llm", help="the local model (LM Studio, this PC only) reads texts allowed to go to a model")
+    el.add_argument("--model", default="openai/gpt-oss-20b")
+    el.add_argument("--base-url", default="http://localhost:1234/v1")
+    el.add_argument("--kind", default="all", choices=("all", "web_report", "capture"))
+    el.add_argument("--limit", type=int, help="read at most this many new texts")
+    el.add_argument("--raw-dir", default="data/raw/web")
+    el.set_defaults(func=cmd_extract_llm)
+    ef = exa.add_parser("facts", help="newest facts the local model proposed (quotes checked against the text)")
+    ef.add_argument("--limit", type=int, default=30)
+    ef.set_defaults(func=cmd_extract_facts)
+    ec = exa.add_parser("compare", help="rules and local model on the same texts")
+    ec.set_defaults(func=cmd_extract_compare)
+    es = exa.add_parser("sample", help="a CSV of facts from each method for you to mark right or wrong")
+    es.add_argument("--n", type=int, default=30, help="facts per method")
+    es.add_argument("--out", default="data/processed/extract_check.csv")
+    es.set_defaults(func=cmd_extract_sample)
+    ep = exa.add_parser("precision", help="precision per method from your marked CSV, with a 95%% interval")
+    ep.add_argument("--file", default="data/processed/extract_check.csv")
+    ep.set_defaults(func=cmd_extract_precision)
     se = sub.add_parser("search", help="search peaks, web reports, MIN reports and observations (titles, places, quotes)")
     se.add_argument("query", nargs="+", help="words that must all appear; word* matches a prefix")
     se.add_argument("--kind", choices=("peak", "web_report", "min_report", "observation", "capture"))

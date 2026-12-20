@@ -694,6 +694,38 @@ MIGRATIONS: list[str] = [
         PRIMARY KEY (capture_id, rule_id)
     );
     """,
+    # 20: P6-03, facts a local language model proposed (each quote checked against the text), and every read
+    """
+    CREATE TABLE llm_reads (
+        read_id         INTEGER PRIMARY KEY,
+        kind            TEXT NOT NULL CHECK (kind IN ('web_report', 'capture')),
+        ref             TEXT NOT NULL,
+        text_sha256     TEXT NOT NULL,
+        model           TEXT NOT NULL,
+        prompt_version  TEXT NOT NULL,
+        read_utc        TEXT NOT NULL,
+        status          TEXT NOT NULL CHECK (status IN ('ok', 'bad_answer', 'error')),
+        n_proposed      INTEGER NOT NULL DEFAULT 0,
+        n_kept          INTEGER NOT NULL DEFAULT 0,
+        note            TEXT,
+        seconds         REAL,
+        UNIQUE (kind, ref, text_sha256, model, prompt_version)
+    );
+
+    CREATE TABLE llm_facts (
+        read_id         INTEGER NOT NULL REFERENCES llm_reads(read_id) ON DELETE CASCADE,
+        kind            TEXT NOT NULL,
+        ref             TEXT NOT NULL,
+        label           TEXT NOT NULL CHECK (label IN ('loaded', 'scoured', 'mixed', 'none_seen')),
+        quote           TEXT NOT NULL CHECK (length(quote) <= 200),
+        aspect          TEXT,
+        place           TEXT,
+        peak_id         TEXT REFERENCES peaks(peak_id),
+        peak_how        TEXT,
+        method_version  TEXT NOT NULL,
+        PRIMARY KEY (read_id, quote, label)
+    );
+    """,
 ]
 
 

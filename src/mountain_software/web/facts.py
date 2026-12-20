@@ -103,6 +103,11 @@ def _named(refs: list[PeakRef], text: str, lat: float | None, lon: float | None)
     return hits[0].peak_id
 
 
+def named(refs: list[PeakRef], text: str, lat: float | None = None, lon: float | None = None) -> str | None:
+    """The catalogue peak named in ``text`` (the nearer one when two share a short name), else None."""
+    return _named(refs, text, lat, lon)
+
+
 def _nearest(refs: list[PeakRef], lat: float | None, lon: float | None) -> tuple[str | None, float | None]:
     if lat is None or lon is None:
         return None, None

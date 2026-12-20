@@ -65,6 +65,8 @@ search, manual capture, time-decay hypotheses, Windy-inspired views. Briefs are 
 | P6-04 | Search (SQLite FTS5) | S | P6-02 | done | [brief](phase-6/P6-04-search.md) |
 | P6-07b | Meteogram, hour slider and temperature profile (Windy review items 2, 3, 6) | S | P6-07a | done | [brief](phase-6/P6-07b-meteogram.md) |
 | P6-05 | Manual capture (paste a post; text kept private) | S | P6-04 | done | [brief](phase-6/P6-05-capture.md) |
+| P6-03 | Fact extraction with a local model (quotes checked; precision per method) | M | P6-05 | done | [brief](phase-6/P6-03-llm-extraction.md) |
+| P6-06 | Time-decay hypotheses (pluggable decay, compared against labels) | M | P6-03 | blocked: needs at least 10 reviewed labels (see Needs McKinley); D76 deferred the decay rule until it can be tested | - |
 
 ## Needs McKinley (blocking or soon)
 
@@ -80,6 +82,9 @@ search, manual capture, time-decay hypotheses, Windy-inspired views. Briefs are 
   (the observation link distance); the nearest MIN candidates are 691 m from a route point and 806 m from a
   summit-grid point, and summit grids have no B0/M1 run. Choose: score summit-grid points too (needs Sx for
   peak points), allow a larger distance for MIN labels, or rely on field labels (D69).
+
+- P6-03: mark `data/processed/extract_check.csv` (36 facts: 30 from the rules, 6 from the local model; `y` or
+  `n` in the `correct` column), then `uv run mountain extract precision`. Model facts stay unreviewed proposals until then.
 
 - P5-03: tag `v1.0.0` after the v1 branches are reviewed and merged (proposed, not created or pushed).
 - P5-03: the repository has no licence file; choose one (code) before calling it a portfolio release.

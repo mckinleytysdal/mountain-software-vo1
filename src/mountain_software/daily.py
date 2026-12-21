@@ -151,10 +151,12 @@ def default_steps(
     ]
 
 
-def run_daily(conn: sqlite3.Connection, steps: list[Step], log: Callable[[str], None] = print) -> DailyResult:
+def run_daily(conn: sqlite3.Connection, steps: list[Step], log: Callable[[str], None] = print,
+              *, checkpoint: Callable[[], None] = lambda: None) -> DailyResult:
     """Run each built step once. A step that raises is recorded as failed and the round goes on."""
     result = DailyResult()
     for step in steps:
+        checkpoint()
         if step.run is None:
             log(f"-- {step.name}: not built yet ({step.detail})")
             result.steps.append(StepResult(step.name, step.source_id, "not built", message=step.detail))

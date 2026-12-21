@@ -8,6 +8,7 @@ from datetime import UTC, date, datetime
 from pathlib import Path
 
 from . import db
+from .studio_batch import batch
 from .routes import DEFAULT_MANIFEST, load_all, load_manifest
 
 
@@ -82,6 +83,8 @@ def cmd_weather_backfill(args: argparse.Namespace) -> int:
         jobs = collector.plan_backfill(load_manifest(Path(args.manifest)), today)
     failed = False
     for job in jobs:
+        if hasattr(args, "batch_check"):
+            args.batch_check()
         report = collector.backfill(
             conn,
             fetch,
@@ -106,12 +109,16 @@ def cmd_terrain_compute(args: argparse.Namespace) -> int:
     route_ids = args.route or ([] if named else [r[0] for r in conn.execute("SELECT route_id FROM routes ORDER BY route_id")])
     peak_ids = args.peak or ([] if named else [r[0] for r in conn.execute("SELECT DISTINCT peak_id FROM peak_points ORDER BY peak_id")])
     for peak_id in peak_ids:
+        if hasattr(args, "batch_check"):
+            args.batch_check()
         summary = peak_terrain(conn, peak_id)
         print(
             f"{peak_id} (summit grid): {summary['points']} peak points, DEM window {summary['dem_shape']}, "
             f"{summary['points_outside_dem']} outside DEM"
         )
     for route_id in route_ids:
+        if hasattr(args, "batch_check"):
+            args.batch_check()
         summary = route_terrain(conn, route_id)
         print(
             f"{route_id}: {summary['points']} route points, DEM window {summary['dem_shape']}, "
@@ -389,7 +396,9 @@ def cmd_daily(args: argparse.Namespace) -> int:
     conn = db.connect(args.db)
     started = datetime.now(UTC)
     print(f"mountain daily started {started.strftime('%Y-%m-%dT%H:%M:%SZ')}")
-    result = run_daily(conn, steps)
+    check = getattr(args, 'batch_check', lambda: None)
+    result = run_daily(conn, steps, checkpoint=check)
+    check()
     # Score every route and summit grid for now, so the app shows current results (P5-04, D73).
     # Scoring is not a data source, so it writes no source_runs row and does not change the exit code.
     from .exposure import index as ex
@@ -575,7 +584,18 @@ def cmd_extract_llm(args: argparse.Namespace) -> int:
         print(f"refused: {exc}")
         return 2
     kinds = ("web_report", "capture") if args.kind == "all" else (args.kind,)
-    rep = llm.run(conn, model, llm.texts(conn, Path(args.raw_dir), kinds), limit=args.limit)
+
+    def checked_inputs():
+        items = llm.texts(conn, Path(args.raw_dir), kinds)
+        check = getattr(args, "batch_check", lambda: None)
+        while True:
+            check()
+            item = next(items, None)
+            if item is None:
+                return
+            yield item
+
+    rep = llm.run(conn, model, checked_inputs(), limit=args.limit)
     for line in rep.notes:
         print(line)
     return 0 if not rep.failed else 1
@@ -832,6 +852,17 @@ def main(argv: list[str] | None = None) -> int:
     from .weather.openmeteo import OpenMeteoError, RateLimited
 
     try:
+        # Console entry points only. Fixture callers and dry runs stay independent.
+        jobs = {
+            cmd_daily: "mountain-daily", cmd_extract_llm: "mountain-extract",
+            cmd_weather_backfill: "mountain-backfill", cmd_terrain_compute: "mountain-terrain",
+        }
+        if argv is None and args.func in jobs and not getattr(args, "dry_run", False):
+            with batch(jobs[args.func]) as job:
+                args.batch_check = lambda: job.check(force=True)
+                code = args.func(args)
+                job.failed = bool(code)
+                return code
         return args.func(args)
     except RateLimited as exc:
         print(f"Open-Meteo refused the request (rate limit): {exc}")

@@ -931,3 +931,14 @@ rules miss, and wrongly labelled a surface-hoar sentence as wind-affected; so mo
 proposals, not labels, until McKinley's marks give a precision. Correction to D81: LM Studio
 does have an embedding model installed (`text-embedding-nomic-embed-text-v1.5`); the other two
 reasons for deferring embeddings stand.
+
+**D85. Share the desktop batch queue when present (2026-12-21).**
+Daily collection, weather backfill and terrain computation request the disk slot.
+Local model extraction requests the GPU slot. A Windows helper receives a job ID and
+control messages only. It holds the lease and checks pressure between steps, windows,
+terrain units or model inputs. This prevents overlapping heavy work on the owner's PC.
+An active call finishes before the next check. No additional dependencies, remote
+requests, timer changes or new data fields. A standalone installation without the helper
+uses the original path. An interrupted helper stops the batch at the next check.
+Dry runs and library calls remain independent. Verified with offline CLI tests and a
+desktop checkpoint probe with the work replaced by a stub.

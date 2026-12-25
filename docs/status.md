@@ -4,7 +4,7 @@ v1 work is tracked in [`tasks/backlog.md`](../tasks/backlog.md); v1 done checks 
 `SPEC.md` section 6. The tables below are the Prototype 0 checks (archived spec:
 [`spec/prototype-0.md`](spec/prototype-0.md)).
 
-## v1 progress (updated 2026-12-18)
+## v1 progress (updated 2026-12-25)
 
 | Phase | State | How checked |
 |---|---|---|
@@ -13,6 +13,7 @@ v1 work is tracked in [`tasks/backlog.md`](../tasks/backlog.md); v1 done checks 
 | 3 Input (P3-01 to P3-04) | Done | `uv run pytest -q` (335 passed, 3 skipped); forms checked in the app; `mountain labels propose` live: 165 candidates from 93 MIN reports |
 | 4 Interpretation (P4-01 to P4-04) | Done | `uv run pytest -q`; `mountain conditions summary/brief/compare` and `mountain evaluate` run live (not enough labels yet: 0) |
 | 5 App and release (P5-01 to P5-05) | Done | `uv run pytest -q`; every page loaded by AppTest on an empty and a fixture database; Peak page and map checked in the browser; README links test; overview PDF rebuilt |
+| Always-on service and data (P6-11 to P6-16) | Built and installed on the Windows PC 2026-12-25; the 24 h run is not finished | 17 min trial: all 13 jobs ok; 49 HRDPS hours for the whole range stored; 214 satellite scenes for 52 peaks; website viewed in a browser; `MountainSoftwareService` running from Task Scheduler |
 
 ## v1 done checks (SPEC.md section 6), 2026-12-18
 

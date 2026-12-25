@@ -32,7 +32,7 @@ def _files():
     ):
         for p in ROOT.glob(pattern):
             rel = p.relative_to(ROOT).as_posix()
-            if rel not in EXEMPT:
+            if rel not in EXEMPT and not rel.startswith(".claude/worktrees/"):  # other checkouts test themselves
                 yield rel, p
 
 

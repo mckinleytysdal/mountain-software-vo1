@@ -1043,3 +1043,30 @@ server; grids in GeoTIFF files, not database rows (712,416 rows for one winter a
 240 MB; the full grid has 46,740 cells). Data goes on D:, the 1 TB Kingston. McKinley
 chose that drive and had its old Linux partition erased on 2026-12-25; it is now empty NTFS. Every hour
 of every run is kept (65 GB a year measured), and the nightly backup goes to C:, a different drive.
+
+**D91. The always-on service and the three additions, built (P6-11 to P6-16, 2026-12-25).** McKinley
+asked for all of it, installed. *Service.* Each job is its own hidden process running one `mountain`
+command, so a crash or a hang cannot reach the others; one job per website at a time; a lock that
+Windows frees if the service dies. Task Scheduler starts it at log-in and looks every 10 minutes
+whether it still runs. `tests/test_daily.py` now allows schedule code in that one module only.
+*Data on D:.* `data/raw`, `data/processed` and `data/logs` are folder links to `D:\MountainData`: no path
+in the code changed, and a missing drive gives an error, not an empty database. All 3,645 files were
+compared by checksum. *Weather grid.* 34 fields, 7 pressure levels, 49 to 54 N. Checked against
+Open-Meteo's own copy of the same run at all 164 cells: 700 hPa speed within 0.4 km/h, direction within 2
+degrees and 2 m temperature within 0.1 C for 95% of cells. `pika` (BSD) is new: ECCC asks regular
+users to use its AMQPS announcements, and Python has no AMQP of its own. The M1 score does not use the grid
+yet; using levels above 700 hPa for high summits (the limit in D87) changes the method and needs its own version
+and check. *Satellite.* Snow is NDSI of at least 0.4. Thin cloud that the image's own mask missed was
+called bare ground on Athabasca (5% of the window, 8 April 2026); bright pixels that are not snow
+are now masked. The 0.35 limit was chosen by eye, and accuracy has not been measured. Results are not
+labels. *Reports.* No new website was cleared (three more checked). The larger gain was at home: the local
+model had read 49 texts, and 1,568 stored MIN reports have comments, so it now reads those too. The
+text stays on this PC.
+
+**D92. Facebook, Instagram, SpotWX and Mountain-Forecast (2026-12-25).** McKinley asked again whether
+a local model could read Facebook and Instagram through his own login. Not built: Meta's terms forbid
+automated collection without permission, whichever program or model does it, and the account at risk is
+his. Open routes: pasting a post he is reading (`mountain capture`, D83), and Meta's Content Library,
+which is for researchers at a university and needs an application. SpotWX's terms forbid scraping
+without permission but offer API access on request; Mountain-Forecast allows personal reference only.
+Both are linked from the peak pages, and the same kind of data comes from ECCC and Open-Meteo.

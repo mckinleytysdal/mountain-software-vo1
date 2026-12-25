@@ -488,6 +488,117 @@ def cmd_web_sources(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_hrdps_collect(args: argparse.Namespace) -> int:
+    from .health.sources import logged_run
+    from .weather import hrdps_grid as hg
+
+    conn = db.connect(args.db)
+    with logged_run(conn, hg.SOURCE_ID, "hrdps collect") as run:
+        report = run.track(hg.Report())
+        if args.run:
+            issue = datetime.strptime(args.run, "%Y%m%dT%H").replace(tzinfo=UTC)
+            hg.fetch_run(conn, issue, range(args.leads + 1), report=report)
+        else:
+            hg.collect(conn, report=report, max_minutes=args.minutes)
+    for line in report.errors[:10] + report.notes:
+        print(line)
+    print(f"{report.rows_written} new hours stored; {hg.summary(conn)}")
+    return 1 if report.errors else 0
+
+
+def cmd_hrdps_status(args: argparse.Namespace) -> int:
+    from .weather import hrdps_grid as hg
+
+    print(hg.summary(db.connect(args.db)))
+    return 0
+
+
+def cmd_satellite_collect(args: argparse.Namespace) -> int:
+    from datetime import time
+
+    from .health.sources import logged_run
+    from .satellite import sentinel
+
+    conn = db.connect(args.db)
+    now = datetime.combine(date.fromisoformat(args.until), time(23, 59, 59), UTC) if args.until else None
+    with logged_run(conn, "sentinel2_l2a", "satellite collect") as run:
+        report = run.track(sentinel.Report())
+        sentinel.collect(conn, days=args.days, now=now, peaks=args.peak, report=report)
+    for line in report.errors[:10] + report.notes:
+        print(line)
+    print(f"{report.rows_written} new scenes, {report.requests} requests, {len(report.errors)} errors")
+    return 1 if report.errors else 0
+
+
+def cmd_service_run(args: argparse.Namespace) -> int:
+    from .service import run
+
+    try:
+        run.run_forever(Path(args.db), minutes=args.minutes)
+    except run.AlreadyRunning as exc:
+        print(exc)
+        return 3
+    return 0
+
+
+def cmd_service_status(args: argparse.Namespace) -> int:
+    from .service import autostart, jobs, run
+
+    conn = db.connect(args.db)
+    now = datetime.now(UTC)
+    print(f"service: {'running' if run.is_running() else 'not running'}; starts with Windows: {autostart.describe()}")
+    state = {r["job"]: r for r in conn.execute("SELECT * FROM service_jobs")}
+    print(f"{'job':<16} {'last finished':<21} {'result':<9} {'next due':<21} message")
+    for j in jobs.JOBS:
+        r = state.get(j.name)
+        if r is None:
+            print(f"{j.name:<16} never run")
+            continue
+        result = "-" if r["last_exit"] is None else "ok" if r["last_exit"] == 0 else f"exit {r['last_exit']}"
+        print(f"{j.name:<16} {r['last_finish_utc'] or '-':<21} {result:<9} {r['next_due_utc']:<21} {(r['last_message'] or '')[:90]}")
+    quiet = [h for h in jobs.health(conn, now) if h.quiet]
+    for h in quiet:
+        print(f"QUIET  {h.title}: {h.why}" + (f" (newest {h.newest_utc})" if h.newest_utc else ""))
+    print("every source is bringing new data" if not quiet else f"{len(quiet)} source(s) have gone quiet")
+    return 1 if quiet else 0
+
+
+def cmd_service_stop(args: argparse.Namespace) -> int:
+    from .service import run
+
+    stopped = run.request_stop()
+    print("stopped" if stopped else "asked to stop, but it is still running")
+    return 0 if stopped else 1
+
+
+def cmd_service_on(args: argparse.Namespace) -> int:
+    from .service import autostart
+
+    print(autostart.on())
+    return 0
+
+
+def cmd_service_off(args: argparse.Namespace) -> int:
+    from .service import autostart, run
+
+    print(autostart.off())
+    return 0 if run.request_stop() else 1
+
+
+def cmd_service_publish(args: argparse.Namespace) -> int:
+    from .service.publish import publish
+
+    return 0 if publish(Path(args.db), Path(args.out)) else 1
+
+
+def cmd_service_backup(args: argparse.Namespace) -> int:
+    from .service import run
+
+    out = run.backup(Path(args.db))
+    print(f"copied and checked: {out} ({out.stat().st_size / 1e6:.0f} MB)")
+    return 0
+
+
 def cmd_web_crawl(args: argparse.Namespace) -> int:
     from .health.sources import logged_run
     from .web import cadence, explor8ion, mcr
@@ -626,7 +737,7 @@ def cmd_extract_llm(args: argparse.Namespace) -> int:
     except llm.NotLocal as exc:
         print(f"refused: {exc}")
         return 2
-    kinds = ("web_report", "capture") if args.kind == "all" else (args.kind,)
+    kinds = ("web_report", "capture", "min") if args.kind == "all" else (args.kind,)
 
     def checked_inputs():
         items = llm.texts(conn, Path(args.raw_dir), kinds)
@@ -849,7 +960,7 @@ def build_parser() -> argparse.ArgumentParser:
     el = exa.add_parser("llm", help="the local model (LM Studio, this PC only) reads texts allowed to go to a model")
     el.add_argument("--model", default="openai/gpt-oss-20b")
     el.add_argument("--base-url", default="http://localhost:1234/v1")
-    el.add_argument("--kind", default="all", choices=("all", "web_report", "capture"))
+    el.add_argument("--kind", default="all", choices=("all", "web_report", "capture", "min"))
     el.add_argument("--limit", type=int, help="read at most this many new texts")
     el.add_argument("--raw-dir", default="data/raw/web")
     el.set_defaults(func=cmd_extract_llm)
@@ -889,6 +1000,36 @@ def build_parser() -> argparse.ArgumentParser:
     te.add_argument("--as-of", help="UTC hour YYYY-MM-DDTHH (default: now, or the newest stored weather)")
     te.add_argument("--out", help="file to write (default: data/processed/reports/<peak>-topo.html)")
     te.set_defaults(func=cmd_topo_export)
+
+    hr = sub.add_parser("hrdps", help="Canada's 2.5 km model over the whole Rockies, from ECCC").add_subparsers(
+        dest="action", required=True)
+    hc = hr.add_parser("collect", help="download what ECCC has announced since the last time")
+    hc.add_argument("--minutes", type=float, default=45, help="stop after this long (default: %(default)s)")
+    hc.add_argument("--run", help="instead: one run by address, YYYYMMDDTHH, for a test or a gap")
+    hc.add_argument("--leads", type=int, default=48, help="with --run: hours ahead (default: %(default)s)")
+    hc.set_defaults(func=cmd_hrdps_collect)
+    hr.add_parser("status", help="how much is stored").set_defaults(func=cmd_hrdps_status)
+
+    sat = sub.add_parser("satellite", help="snow and bare ground from Sentinel-2 images").add_subparsers(
+        dest="action", required=True)
+    sc2 = sat.add_parser("collect", help="new images of every peak")
+    sc2.add_argument("--days", type=int, default=10, help="look this far back (default: %(default)s)")
+    sc2.add_argument("--until", help="last day YYYY-MM-DD (default: today)")
+    sc2.add_argument("--peak", action="append", help="only this peak; repeat for more")
+    sc2.set_defaults(func=cmd_satellite_collect)
+
+    serv = sub.add_parser("service", help="the always-on service (docs/always-on.md)").add_subparsers(dest="action", required=True)
+    sr = serv.add_parser("run", help="keep every source fresh until stopped")
+    sr.add_argument("--minutes", type=float, help="stop by itself after this long")
+    sr.set_defaults(func=cmd_service_run)
+    serv.add_parser("status", help="every job, and sources that have gone quiet").set_defaults(func=cmd_service_status)
+    serv.add_parser("stop", help="end the running service").set_defaults(func=cmd_service_stop)
+    serv.add_parser("on", help="start with Windows at log-in, hidden, and start now").set_defaults(func=cmd_service_on)
+    serv.add_parser("off", help="stop, and no longer start with Windows").set_defaults(func=cmd_service_off)
+    sp = serv.add_parser("publish", help="score every peak and swap in a new website")
+    sp.add_argument("--out", default="data/processed/site")
+    sp.set_defaults(func=cmd_service_publish)
+    serv.add_parser("backup", help="copy the database to the backup folder, seven kept").set_defaults(func=cmd_service_backup)
 
     site = sub.add_parser("site", help="a small website: every peak on one page, and a topo map page for each").add_subparsers(
         dest="action", required=True)

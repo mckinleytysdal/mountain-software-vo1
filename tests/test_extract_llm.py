@@ -165,3 +165,52 @@ def test_migration_20_and_cli(tmp_path, capsys):
     assert out_csv.exists() and "Mark the correct column" in capsys.readouterr().out
     assert cli.main(base + ["precision", "--file", str(out_csv)]) == 0
     assert "no facts marked yet" in capsys.readouterr().out
+
+
+def test_the_model_may_read_min_comments_and_the_comparison_counts_them(tmp_path):
+    """P6-16: MIN comments are read from the raw file; ticked boxes and titles alone are not sent."""
+    import json
+
+    from mountain_software import db
+    from mountain_software.extract import evaluate, llm
+
+    conn = db.connect(tmp_path / "m.sqlite")
+    conn.execute("INSERT INTO regions (region_id, name) VALUES ('r', 'R')")
+    for i, comment in enumerate(("The ridge was scoured down to rock on the west side.", "")):
+        raw = tmp_path / f"{i}.json"
+        raw.write_text(json.dumps({"comments": comment}), encoding="utf-8")
+        conn.execute("""INSERT INTO min_submissions (submission_id, observed_utc, lat, lon, region_id, title, url, obs_types,
+                            wind_json, raw_path, fetched_utc, method_version)
+                        VALUES (?, '2026-12-20T19:00:00Z', 52, -117, 'r', 'T', ?, '[]', '{}', ?, 'x', 'x')""",
+                     (str(i), f"https://avalanche.ca/m/{i}", str(raw)))
+
+    class Model:
+        model = "fake"
+
+        def ask(self, text):
+            return {"facts": [{"label": "scoured", "quote": "scoured down to rock", "aspect": "W", "place": ""}]}
+
+    rep = llm.run(conn, Model(), llm.texts(conn, tmp_path, ("min",)))
+    assert (rep.read, rep.kept) == (1, 1)
+    assert llm.run(conn, Model(), llm.texts(conn, tmp_path, ("min",))).read == 0
+    assert evaluate.compare(conn)["texts_llm_only"] == 1
+    assert evaluate._llm(conn)[0]["link"] == "https://avalanche.ca/m/0"
+
+
+def test_earlier_reads_survive_the_new_tables(tmp_path):
+    import sqlite3
+
+    from mountain_software import db
+
+    conn = sqlite3.connect(tmp_path / "old.sqlite")
+    for n, sql in enumerate(db.MIGRATIONS[:21], 1):
+        conn.executescript(f"BEGIN;{sql};PRAGMA user_version={n};COMMIT;")
+    conn.execute("""INSERT INTO llm_reads (read_id, kind, ref, text_sha256, model, prompt_version, read_utc, status)
+                    VALUES (7, 'capture', '1', 's', 'm', 'p', 'u', 'ok')""")
+    conn.execute("INSERT INTO llm_facts (read_id, kind, ref, label, quote, method_version) VALUES (7, 'capture', '1', 'loaded', 'q', 'v')")
+    conn.commit()
+    conn.close()
+    new = db.connect(tmp_path / "old.sqlite")
+    assert new.execute("SELECT read_id FROM llm_facts").fetchone()[0] == 7
+    new.execute("DELETE FROM llm_reads")
+    assert new.execute("SELECT COUNT(*) FROM llm_facts").fetchone()[0] == 0

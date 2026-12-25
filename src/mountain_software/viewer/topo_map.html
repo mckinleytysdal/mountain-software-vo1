@@ -139,6 +139,7 @@
 
   <div class="foot">
     <p><a id="official" target="_blank" rel="noopener">Read the official Avalanche Canada forecast</a></p>
+    <p>Compare on <a id="spotwx" target="_blank" rel="noopener">SpotWX</a> or <a href="https://www.mountain-forecast.com/" target="_blank" rel="noopener">Mountain-Forecast</a></p>
     <p class="note" id="small"></p>
   </div>
 </section>
@@ -465,6 +466,7 @@ function setBase() {
   if (D.home) { $("home").href = D.home; $("home").hidden = false; }
   if (innerWidth <= 720) $("panel").insertBefore($("charts"), $("read"));
   $("official").href = D.avcan;
+  $("spotwx").href = `https://spotwx.com/products/grib_index.php?model=hrdps_continental&lat=${D.peak.lat.toFixed(4)}&lon=${D.peak.lon.toFixed(4)}&tz=America/Edmonton`;
   $("small").textContent = `Exploratory research output: ${D.label}, not a hazard rating, not an official warning, not an observation. ` +
     `${D.reports.length} dated reports within ${D.nearby_km} km. Wind effect in blue. Method ${D.method}.`;
   [...D.windows.map((w, i) => [i, w.name]), ["dial", "Any direction: turn the compass"]].forEach(([v, n], i) => {

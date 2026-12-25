@@ -1,6 +1,6 @@
 # Always-on collection: design
 
-Status: designed 2026-12-24, not built. Decisions: D90. Tasks: P6-11 to P6-13, then one of P6-14 to P6-16.
+Status: built 2026-12-25 (P6-11 to P6-16). Decisions: D90, D91. Commands: `mountain service on`, `off`, `status`, `stop`.
 
 One background program on the desktop (Ryzen 7950X, 96 GB RAM, RTX 5070 Ti) keeps every source
 fresh, scores the terrain when new weather arrives, and rebuilds the website. No window opens.
@@ -46,11 +46,15 @@ that turns the source red on the Data health page, whatever the HTTP status was.
 | Avalanche Canada forecasts (links and times) | every 6 h | every 3 h | collector built |
 | MIN reports | every 3 h | hourly | collector built |
 | Ridge-top stations | hourly | hourly | built for 3; 57 listed in the Rockies box |
+| Label candidates from MIN | after new MIN reports | same | built |
+| Local model on MIN and guide reports | every 6 h, 200 texts | same | built (P6-16) |
+| Scores and website | after new weather | same | built (P6-13) |
+| Database copy to C: | daily | daily | built |
 | ACMG Mountain Conditions Report | daily | every 6 h | collector built |
 | Explor8ion | daily | daily | collector built; never sent to a language model |
-| HRDPS full grid (ECCC) | every run, 4 a day | same | P6-14 |
-| Sentinel-2 images | daily check | same | P6-15 |
-| More report websites | per site | per site | P6-16, each after its terms are read |
+| HRDPS full grid (ECCC) | mailbox emptied every 30 min | same | built (P6-14) |
+| Sentinel-2 images | daily check | same | built (P6-15) |
+| More report websites | - | - | none cleared yet; see `data/sources/web_sources.toml` |
 
 Never: signed-in Facebook or Instagram, or sites whose terms forbid it (D76, D78). At least 5 s
 between requests to a website, or its own Crawl-delay if longer. The PC's speed does not change that.
@@ -63,10 +67,10 @@ Measured on 2026-12-24 for one HRDPS hour, 34 fields on 7 levels, cut to the Roc
 | Kept | Size |
 |---|---|
 | Every hour of every run, for good | 65 GB a year |
-| Sentinel-2 cut to 52 peaks (estimate) | about 15 GB a year |
+| Sentinel-2 cut to 52 peaks (from 2 peaks measured) | under 1 GB a year |
 
-The data folder is one setting. It goes on D:, the 1 TB Kingston (931 GB free, formatted
-2026-12-25), so nothing needs thinning for years. The service stops storing new grids and says so when
+The folders `data/raw`, `data/processed` and `data/logs` are links to `D:\MountainData`, on the 1 TB
+Kingston (931 GB free, formatted 2026-12-25), so nothing needs thinning for years. The service stops storing new grids and says so when
 D: has under 50 GB free, and never deletes reports. If D: is missing it stops with an error
 instead of starting an empty database. The nightly backup goes to C:, the other drive.
 
@@ -82,7 +86,7 @@ Collecting is light work: most of it is waiting politely. The power goes into wh
 The limit on proving anything is still labels, not computing. 1,436 candidates wait for a person,
 and 0 are reviewed.
 
-## Which big push first (McKinley decides later)
+## The three big additions (McKinley chose all three, 2026-12-25)
 
 ### A. Full Rockies weather (P6-14)
 
@@ -98,7 +102,8 @@ and 0 are reviewed.
 
 - **For:** the only option that sees the snow itself, on every slope, without a person there.
   10 m detail. Free and open. A strong resume piece.
-- **Against:** 13 mostly clear days over the Icefield in all of last winter, none in March. North faces
+- **Against:** cloud. Counting whole scenes, 13 mostly clear days over the Icefield in all of last winter;
+  counting the 6 km around one peak it is better: 11 usable images of Athabasca in six weeks of spring. North faces
   are in shadow in midwinter. An image shows snow or bare rock, not depth or a wind slab; bare
   rock can also be too steep to hold snow. Needs its own checking before it counts as a label.
 - **What you would see:** before and after images of a peak around a wind storm.

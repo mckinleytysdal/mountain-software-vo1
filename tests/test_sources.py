@@ -18,7 +18,8 @@ from test_weather_collector import loaded, raw_dir  # noqa: F401  (pytest fixtur
 
 NOW = datetime(2026, 11, 18, 14, tzinfo=UTC)
 SEEDED = {"open_meteo_hrdps", "nrcan_mrdem30", "avcan_stations", "avcan_forecasts", "avcan_min", "own_observations",
-          "web_mcr", "open_meteo_multimodel", "web_explor8ion", "manual_capture"}
+          "web_mcr", "open_meteo_multimodel", "web_explor8ion", "manual_capture", "eccc_hrdps_grid",
+          "sentinel2_l2a"}
 
 
 def runs(conn):

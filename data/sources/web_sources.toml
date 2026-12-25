@@ -83,3 +83,42 @@ robots = "allows all"
 terms_summary = "Sells its data through APIs; the free API is non-commercial, needs an account and gives 5,000 calls a year. Website not crawled. The same open models (ECMWF, GFS, ICON, GEM) come free through Open-Meteo (P6-07)."
 crawl_delay_s = 0
 ai_extraction = false
+
+[[sources]]
+source_id = "web_spotwx"
+name = "SpotWX"
+base_url = "https://spotwx.com"
+adapter = ""
+allowed = false
+terms_checked = "2026-12-25"
+terms_url = "https://spotwx.com/en/termsofuse.html"
+robots = "allows all"
+terms_summary = "Terms forbid data scraping without prior permission and invite requests for automated or API access. Not crawled; each peak page links to its SpotWX forecast instead. HRDPS, which SpotWX also shows, comes from ECCC directly (P6-14). McKinley can ask SpotWX for access."
+crawl_delay_s = 0
+ai_extraction = false
+
+[[sources]]
+source_id = "web_stevensong"
+name = "Steven's Peak-bagging Journey"
+base_url = "https://stevensong.com"
+adapter = ""
+allowed = false
+terms_checked = "2026-12-25"
+terms_url = ""
+robots = "content pages allowed"
+terms_summary = "No terms or licence found on the front and about pages. The feed holds one post from 2013, so it brings no new reports. Parked until the author is asked."
+crawl_delay_s = 10
+ai_extraction = false
+
+[[sources]]
+source_id = "web_gravsports"
+name = "Gravsports ice forum"
+base_url = "https://gravsports-ice.com"
+adapter = ""
+allowed = false
+terms_checked = "2026-12-25"
+terms_url = ""
+robots = "not readable: the site answers programs with a browser check"
+terms_summary = "The site turns programs away with a browser check, so it is not crawled."
+crawl_delay_s = 10
+ai_extraction = false

@@ -124,10 +124,13 @@ def test_cli_daily_exit_code_follows_the_steps(tmp_path, monkeypatch, capsys):
 SCHEDULER_CALLS = re.compile(r"schtasks|Register-ScheduledTask|New-ScheduledTask|systemctl|crontab", re.IGNORECASE)
 
 
-def test_no_code_creates_a_schedule():
+def test_only_the_approved_module_creates_a_schedule():
+    """McKinley approved one: the service starting at log-in (D90, D91). Only `mountain service on` turns it on."""
     files = list((ROOT / "src").rglob("*.py")) + list((ROOT / "scripts").glob("*"))
     hits = [str(f.relative_to(ROOT)) for f in files if f.is_file() and SCHEDULER_CALLS.search(f.read_text(encoding="utf-8"))]
-    assert hits == []
+    assert [Path(h).as_posix() for h in hits] == ["src/mountain_software/service/autostart.py"]
+    callers = [f.name for f in files if f.is_file() and "autostart.on(" in f.read_text(encoding="utf-8")]
+    assert callers == ["cli.py"]
 
 
 def test_daily_script_logs_to_the_ignored_folder():

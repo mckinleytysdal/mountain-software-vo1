@@ -41,6 +41,8 @@
   tbody tr:hover, tbody tr.on { background: var(--slate-2); }
   .dot { display: inline-block; width: 11px; height: 11px; margin-right: 7px; border-radius: 50%; vertical-align: -1px; }
   footer { padding: 10px 20px 13px; border-top: 1px solid var(--line); font-size: 13.5px; color: var(--mist); }
+  #more a + a { margin-left: 16px; }
+  #fresh { margin: 0 0 6px; } #fresh ul { margin: 6px 0; padding: 0; list-style: none; } #fresh summary { cursor: pointer; color: var(--frost); }
   footer p { margin: 0 0 4px; }
   a { color: var(--ice); }
   #key { position: absolute; right: 10px; bottom: 34px; padding: 9px 12px; background: var(--slate); border-radius: 5px; font-size: 13.5px; }
@@ -67,6 +69,7 @@
     <h1>Wind and snow on the Rockies' high peaks</h1>
     <p id="when"></p>
     <p id="old" hidden></p>
+    <p id="more" hidden></p>
     <div class="tools">
       <fieldset class="seg" id="window" aria-label="Hours shown"></fieldset>
       <input id="find" type="search" placeholder="Find a peak" aria-label="Find a peak">
@@ -74,6 +77,7 @@
   </header>
   <div id="list"><table><thead><tr id="head"></tr></thead><tbody id="rows"></tbody></table></div>
   <footer>
+    <details id="fresh"><summary></summary><ul></ul></details>
     <p><a id="official" target="_blank" rel="noopener">Read the official Avalanche Canada forecast</a></p>
     <p id="small"></p>
   </footer>
@@ -181,6 +185,11 @@ if (hours > 12) { $("old").hidden = false; $("old").textContent = `These pages w
 WINDOWS.forEach((n, i) => { const l = el("label"), r = Object.assign(el("input"), { type: "radio", name: "w", value: i, checked: !i }); l.append(r, el("span", i ? n + " (forecast)" : n)); $("window").append(l); });
 $("window").onchange = e => { state.w = +e.target.value; draw(); };
 $("find").oninput = e => { state.find = e.target.value; draw(); };
+for (const l of D.links) { $("more").hidden = false; $("more").append(Object.assign(el("a", l.title), { href: l.href })); }
+const quiet = D.sources.filter(s => s.quiet), ago = h => h == null ? "nothing yet" : h < 48 ? `${Math.round(h)} h` : `${Math.round(h / 24)} days`;
+$("fresh").open = quiet.length > 0;
+$("fresh").firstElementChild.textContent = quiet.length ? `${quiet.length} of ${D.sources.length} data sources have gone quiet` : `All ${D.sources.length} data sources are bringing new data`;
+$("fresh").lastElementChild.append(...D.sources.map(s => el("li", `${s.title}: newest ${ago(s.age_h)}${s.age_h == null ? "" : " old"}${s.quiet && s.age_h != null ? ", " + s.why : ""}`)));
 $("official").href = D.avcan;
 $("small").textContent = `Exploratory research output: ${D.label}, not a hazard rating, not an official warning, not an observation. Wind is the model's wind at summit height, and snow is the model's. ` +
   `"Most exposed aspect" has the largest share of its ground, the percentage shown, in the highest fifth of that peak's map. ` +

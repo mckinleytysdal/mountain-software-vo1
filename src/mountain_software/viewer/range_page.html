@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Wind over the Rockies</title>
+<style>
+  :root { --slate: #1b2a35; --slate-2: #263945; --line: #3d5361; --frost: #eaf1f4; --mist: #a9bcc7; --ice: #7ec8d3;
+          --type: Bahnschrift, "DIN Alternate", "Barlow Semi Condensed", "Roboto Condensed", "Segoe UI", sans-serif; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--slate); color: var(--frost); font: 15px/1.45 var(--type); }
+  main { display: grid; grid-template-columns: minmax(300px, 360px) minmax(0, 1fr); min-height: 100vh; }
+  #side { padding: 18px 20px; }
+  h1 { margin: 6px 0 4px; font-size: 25px; line-height: 1.15; font-weight: 600; }
+  p { margin: 0 0 10px; } .soft { color: var(--mist); font-size: 13.5px; }
+  a { color: var(--ice); }
+  fieldset { margin: 14px 0; padding: 0; border: 0; } legend { padding: 0 0 5px; color: var(--mist); }
+  .seg { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; background: var(--slate-2); border-radius: 5px; }
+  .seg label { position: relative; text-align: center; cursor: pointer; }
+  .seg input { position: absolute; inset: 0; opacity: 0; margin: 0; cursor: pointer; }
+  .seg span { display: block; padding: 6px; border-radius: 5px; }
+  .seg input:checked + span { background: var(--ice); color: #0f1f28; }
+  .seg input:focus-visible + span, a:focus-visible, input[type=range]:focus-visible { outline: 2px solid var(--frost); outline-offset: 1px; }
+  input[type=range] { width: 100%; accent-color: var(--ice); }
+  #time { font-size: 19px; }
+  #bar { height: 12px; border-radius: 3px; } .ends { display: flex; justify-content: space-between; font-size: 13.5px; color: var(--mist); }
+  #plot { position: relative; padding: 12px; display: grid; place-items: center; background: #0f1a22; }
+  canvas { max-width: 100%; max-height: calc(100vh - 24px); display: block; }
+  #tip { position: fixed; padding: 4px 8px; background: var(--slate); border: 1px solid var(--line); border-radius: 4px; pointer-events: none; font-size: 13.5px; }
+  @media (max-width: 860px) { main { grid-template-columns: 1fr; } #plot { grid-row: 1; } }
+</style>
+</head>
+<body>
+<main>
+  <section id="side">
+    <a href="index.html">All peaks</a>
+    <h1>Wind over the Rockies</h1>
+    <p id="run" class="soft"></p>
+    <p id="old" hidden></p>
+    <fieldset><legend>Height above sea level</legend><div class="seg" id="heights"></div></fieldset>
+    <label for="hour" class="soft">Hour</label>
+    <p id="time"></p>
+    <input id="hour" type="range" min="0" value="0" step="1">
+    <div style="margin:16px 0"><div id="bar"></div><div class="ends"><span>0</span><span>50</span><span>100 km/h or more</span></div></div>
+    <p class="soft">Arrows point where the wind blows to. Dots are the peaks of this project. Blank areas are where the model's lowest stored level (about 1,450 m) or its ground is above the chosen height.</p>
+    <p class="soft">One model cell is 2.5 km wide, wider than a ridge, so gusts and eddies at a summit are not in it. Exploratory research output from a forecast model: not a hazard rating, not an official warning, not an observation.</p>
+    <p><a href="https://avalanche.ca/" target="_blank" rel="noopener">Read the official Avalanche Canada forecast</a></p>
+    <p class="soft" id="credit"></p>
+  </section>
+  <section id="plot"><canvas id="map" role="img" aria-label="Map of wind speed and direction"></canvas></section>
+</main>
+<div id="tip" hidden></div>
+<script id="data" type="application/json">__DATA__</script>
+<script>
+const D = JSON.parse(document.getElementById("data").textContent), $ = id => document.getElementById(id);
+const bytes = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
+D.hours.forEach(h => h.layers.forEach(l => { l.s = bytes(l.s); l.d = bytes(l.d); }));
+const stops = ["#16242e", ...D.palette.slice().reverse()].map(h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16)));
+const colour = v => { const x = Math.min(v / 100, 1) * (stops.length - 1), i = Math.min(Math.floor(x), stops.length - 2), t = x - i; return stops[i].map((a, k) => a + (stops[i + 1][k] - a) * t); };
+const Z = 4, cv = $("map"), g = cv.getContext("2d"), small = document.createElement("canvas");
+cv.width = D.cols * Z; cv.height = D.rows * Z; small.width = D.cols; small.height = D.rows;
+const state = { h: 1, t: 0 };
+const time = s => new Date(s).toLocaleString("en-CA", { timeZone: "America/Edmonton", weekday: "short", month: "short", day: "numeric", hour: "2-digit", minute: "2-digit", hour12: false }) + " Alberta time";
+
+function draw() {
+  const L = D.hours[state.t].layers[state.h], im = new ImageData(D.cols, D.rows);
+  for (let i = 0; i < L.s.length; i++) { const c = L.s[i] === 255 ? [15, 26, 34] : colour(L.s[i]); im.data.set([c[0], c[1], c[2], 255], i * 4); }
+  small.getContext("2d").putImageData(im, 0, 0);
+  g.imageSmoothingEnabled = false; g.drawImage(small, 0, 0, cv.width, cv.height);
+  for (let r = 6; r < D.rows; r += 12) for (let c = 6; c < D.cols; c += 12) {
+    const i = r * D.cols + c, v = L.s[i]; if (v === 255 || v < 5) continue;
+    const a = (L.d[i] * 2 + 180 + D.north) * Math.PI / 180, n = 8 + Math.min(v, 100) * 0.16, x = (c + .5) * Z, y = (r + .5) * Z;
+    const dx = Math.sin(a), dy = -Math.cos(a), ex = x + dx * n, ey = y + dy * n;
+    g.lineWidth = 1.6; g.strokeStyle = v > 60 ? "#14222b" : "#eaf1f4"; g.beginPath(); g.moveTo(x - dx * n, y - dy * n); g.lineTo(ex, ey);
+    g.lineTo(ex - dx * 6 - dy * 4, ey - dy * 6 + dx * 4); g.moveTo(ex, ey); g.lineTo(ex - dx * 6 + dy * 4, ey - dy * 6 - dx * 4); g.stroke();
+  }
+  for (const p of D.peaks) { g.beginPath(); g.arc((p.c + .5) * Z, (p.r + .5) * Z, 4, 0, 7); g.fillStyle = "#fff"; g.fill(); g.lineWidth = 1.5; g.strokeStyle = "#14222b"; g.stroke(); }
+  $("time").textContent = time(D.hours[state.t].valid);
+}
+cv.onmousemove = e => {
+  const b = cv.getBoundingClientRect(), c = Math.floor((e.clientX - b.left) / b.width * D.cols), r = Math.floor((e.clientY - b.top) / b.height * D.rows);
+  if (c < 0 || r < 0 || c >= D.cols || r >= D.rows) return;
+  const L = D.hours[state.t].layers[state.h], i = r * D.cols + c, p = D.peaks.find(p => Math.hypot(p.r - r, p.c - c) < 2.5);
+  $("tip").hidden = false; $("tip").textContent = (p ? p.name + ": " : "") + (L.s[i] === 255 ? "no wind level here" : `${L.s[i]} km/h from ${L.d[i] * 2}°`);
+  $("tip").style.left = Math.min(e.clientX + 14, innerWidth - 220) + "px"; $("tip").style.top = e.clientY + 14 + "px";
+};
+cv.onmouseleave = () => { $("tip").hidden = true; };
+D.heights.forEach((h, i) => { const l = document.createElement("label"), r = Object.assign(document.createElement("input"), { type: "radio", name: "h", value: i, checked: i === state.h }), s = document.createElement("span"); s.textContent = h.toLocaleString("en-CA") + " m"; l.append(r, s); $("heights").append(l); });
+$("heights").onchange = e => { state.h = +e.target.value; draw(); };
+$("hour").max = D.hours.length - 1;
+$("hour").oninput = e => { state.t = +e.target.value; draw(); };
+$("bar").style.background = "linear-gradient(90deg," + stops.map(c => `rgb(${c.map(Math.round)})`).join(",") + ")";
+const age = Math.round((Date.now() - Date.parse(D.issue)) / 36e5);
+$("run").textContent = `HRDPS model run of ${D.issue.slice(0, 16).replace("T", " ")} UTC, ${age} hours old.`;
+if (age > 18) { $("old").hidden = false; $("old").textContent = "This run is old. Newer ones exist but are not stored here yet."; }
+$("credit").textContent = `Data Source: Environment and Climate Change Canada. Method ${D.method}.`;
+const now = D.hours.findIndex(h => Date.parse(h.valid) >= Date.now()); state.t = Math.max(now, 0); $("hour").value = state.t;
+draw();
+</script>
+</body>
+</html>

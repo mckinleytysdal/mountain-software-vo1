@@ -29,6 +29,19 @@ def coverage_tables(conn) -> None:
     st.header("Data health")
     st.caption(f"As of {now:%Y-%m-%d %H:%M} UTC. Stale after 36 h since a model run was issued.")
     rows = [r.as_dict() for r in coverage(conn, now)]
+    from mountain_software.service.jobs import health, job_states
+
+    fresh = health(conn, now)
+    quiet = [h for h in fresh if h.quiet]
+    st.subheader("Is each source still bringing new data?")
+    if quiet:
+        st.warning("Gone quiet: " + "; ".join(f"{h.title} ({h.why})" for h in quiet))
+    st.dataframe(pd.DataFrame([{"source": h.title, "newest (UTC)": h.newest_utc, "age (h)": h.age_h and round(h.age_h, 1),
+                                "state": h.why} for h in fresh]), hide_index=True)
+    jobs = job_states(conn)
+    if jobs:
+        st.subheader("Always-on service: jobs")
+        st.dataframe(pd.DataFrame(jobs), hide_index=True)
     st.subheader("Coverage per route and summit grid")
     st.dataframe(pd.DataFrame(rows) if rows else pd.DataFrame([{"note": "nothing loaded yet"}]), hide_index=True)
     st.subheader("Sources (last run)")

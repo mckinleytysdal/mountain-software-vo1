@@ -35,7 +35,7 @@ def _rules(conn: sqlite3.Connection) -> list[dict]:
 
 def _llm(conn: sqlite3.Connection) -> list[dict]:
     return [dict(r) for r in conn.execute(
-        """SELECT 'llm' AS method, f.kind, f.ref, CASE WHEN f.kind = 'web_report' THEN f.ref ELSE c.url END AS link,
+        """SELECT 'llm' AS method, f.kind, f.ref, CASE WHEN f.kind IN ('web_report', 'min') THEN f.ref ELSE c.url END AS link,
                   f.label, f.peak_id, f.quote
            FROM llm_facts f LEFT JOIN captures c ON f.kind = 'capture' AND c.capture_id = CAST(f.ref AS INTEGER)""")]
 
@@ -113,6 +113,9 @@ def compare(conn: sqlite3.Connection) -> dict[str, int]:
     for kind, ref in read:
         if kind == "web_report":
             r = conn.execute("SELECT COUNT(*) FROM web_facts WHERE url = ?", (ref,)).fetchone()[0]
+        elif kind == "min":
+            r = conn.execute("""SELECT COUNT(*) FROM label_candidates l JOIN min_submissions m USING (submission_id)
+                                WHERE m.url = ?""", (ref,)).fetchone()[0]
         else:
             r = conn.execute("SELECT COUNT(*) FROM capture_facts WHERE capture_id = ?", (int(ref),)).fetchone()[0]
         m = conn.execute("SELECT COUNT(*) FROM llm_facts WHERE kind = ? AND ref = ?", (kind, ref)).fetchone()[0]

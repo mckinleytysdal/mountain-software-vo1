@@ -191,7 +191,7 @@ def model_allowed_sources(registry: Path = DEFAULT_REGISTRY) -> dict[str, str]:
     return {s.source_id: s.adapter for s in load_sources(registry).values() if s.allowed and s.ai_extraction and s.adapter}
 
 
-def texts(conn: sqlite3.Connection, raw_web: Path = Path("data/raw/web"), kinds: tuple[str, ...] = ("web_report", "capture"),
+def texts(conn: sqlite3.Connection, raw_web: Path = Path("data/raw/web"), kinds: tuple[str, ...] = ("web_report", "capture", "min"),
           registry: Path = DEFAULT_REGISTRY) -> Iterator[Text]:
     """Every text the model may read, from the raw caches, newest first."""
     if "web_report" in kinds:
@@ -216,6 +216,14 @@ def texts(conn: sqlite3.Connection, raw_web: Path = Path("data/raw/web"), kinds:
             raw = Path(c["raw_path"])
             if raw.exists():
                 yield Text("capture", str(c["capture_id"]), raw.read_text(encoding="utf-8"), peak_id=c["peak_id"])
+
+    if "min" in kinds:
+        from ..labels.candidates import report_text
+
+        for r in conn.execute("SELECT url, title, lat, lon, raw_path FROM min_submissions ORDER BY observed_utc DESC").fetchall():
+            body = report_text(r["raw_path"])
+            if body and body.strip():
+                yield Text("min", r["url"], body, r["title"] or "", "", r["lat"], r["lon"])
 
 
 # --- reading and storing ------------------------------------------------------------------------

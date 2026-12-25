@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Snow cover | Mountain Software</title>
+<style>
+  :root { color-scheme: dark light; --slate: #1b2a35; --panel: #263945; --line: #3d5361;
+          --frost: #eaf1f4; --mist: #b6c9d3; --ice: #7ec8d3; }
+  @media (prefers-color-scheme: light) {
+    :root { --slate: #f3f7f9; --panel: white; --line: #c5d5dd;
+            --frost: #1b2a35; --mist: #445e6e; --ice: #126172; }
+  }
+  * { box-sizing: border-box; }
+  body { margin: auto; max-width: 990px; padding: 24px clamp(12px, 4vw, 32px);
+         background: var(--slate); color: var(--frost);
+         font: 16px/1.45 Bahnschrift, "DIN Alternate", "Barlow Semi Condensed", "Roboto Condensed", "Segoe UI", sans-serif;
+         font-variant-numeric: tabular-nums; }
+  h1, h2, h3, p, figure, dl, dd { margin: 0; }
+  h1, h2, h3 { line-height: 1.2; font-weight: 600; text-wrap: balance; }
+  h1 { font-size: 28px; } h2 { font-size: 23px; } h3 { font-size: 18px; margin-top: 20px; }
+  p { color: var(--mist); margin: 7px 0; }
+  header p:first-of-type { color: var(--frost); border-left: 3px solid var(--ice); padding-left: 10px; }
+  a { color: var(--ice); }
+  section, footer { margin-top: 24px; padding-top: 18px; border-top: 1px solid var(--line); }
+  .pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: clamp(8px, 2vw, 20px); margin-top: 12px; }
+  figure { background: var(--panel); border-radius: 6px; overflow: hidden; }
+  figcaption, dl div { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 2px; }
+  figcaption, dl { padding: 9px 12px; }
+  small, footer, thead { color: var(--mist); font-size: .92em; }
+  img { width: 100%; display: block; aspect-ratio: 1; }
+  img.map { display: none; image-rendering: pixelated; }
+  #maps:checked ~ main img:has(+ .map) { display: none; }
+  #maps:checked ~ main img.map { display: block; }
+  input { margin: 14px 5px 0 0; width: 18px; height: 18px; vertical-align: -3px; accent-color: var(--ice); }
+  label, input { cursor: pointer; }
+  i { display: inline-block; width: 12px; height: 12px; border: 1px solid #899fab; margin-right: 6px; border-radius: 2px; }
+  table { width: 100%; border-collapse: collapse; }
+  th, td { padding: 5px 7px; text-align: right; border-bottom: 1px solid var(--line); font-weight: normal; }
+  th:first-child { text-align: left; }
+  tbody tr:first-child { background: var(--panel); }
+  @media (max-width: 570px) {
+    .pair, table { font-size: 14px; }
+    figcaption, dl { padding: 7px; }
+    th, td { padding: 5px 2px; }
+    small { display: block; }
+    i { width: 9px; height: 9px; margin-right: 3px; }
+  }
+</style>
+</head>
+<body>
+<header>
+  <h1>Snow cover in the Canadian Rockies</h1>
+  <p>Each image shows snow or no snow at 10 m on one morning. It cannot show snow depth, wind slab,
+     or anything under cloud or in shadow.</p>
+  <p>Sentinel-2 · 6 km across · North up · Summit at centre · Image age on @TODAY@ UTC</p>
+  <p>Percentages cover the whole square. Bare includes vegetation. No data includes clouds and water.
+     Bright snow and cloud can be confused. The cloud mask and infrared band have 20 m detail.</p>
+  <p>Change uses the two newest images with at least 60% usable pixels, up to 60 days apart.
+     These may differ from the previews. Light and shadow can mimic change.</p>
+  <a href="https://avalanche.ca/">Read the official Avalanche Canada forecast</a>
+</header>
+<input id="maps" type="checkbox"><label for="maps">Show snow maps instead of true colour</label>
+<main>@PEAKS@</main>
+<footer>
+  Contains modified Copernicus Sentinel data @YEARS@ · Sentinel-2 L2A via Element 84 Earth Search · @VERSION@
+  <p>Terrain where available from NRCan MRDEM-30, Open Government Licence – Canada.
+     Contains modified Copernicus GLO-30 data.</p>
+</footer>
+</body>
+</html>

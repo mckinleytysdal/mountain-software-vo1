@@ -39,16 +39,18 @@ def _parse(s: str) -> datetime:
 
 
 def storm_signal(conn: sqlite3.Connection, now: datetime) -> tuple[float | None, float | None]:
-    """(largest 24 h snowfall in one cell, strongest 700 hPa wind) from each cell's newest run."""
+    """(largest 24 h snowfall in one cell, strongest 700 hPa wind) from each cell's newest run, not older than 3 days
+    (a run looks 2 days ahead, so an older one says nothing about the next 24 h)."""
     row = conn.execute(
         """WITH latest AS (
-               SELECT cell_id, MAX(issue_time_utc) AS issue FROM forecast_snapshots WHERE model = ? GROUP BY cell_id)
+               SELECT cell_id, MAX(issue_time_utc) AS issue FROM forecast_snapshots
+               WHERE model = ? AND issue_time_utc >= ? GROUP BY cell_id)
            SELECT MAX(snow), MAX(wind) FROM (
                SELECT f.cell_id, SUM(COALESCE(f.snowfall_cm, 0)) AS snow, MAX(f.wind_speed_700hpa_kmh) AS wind
                FROM forecast_snapshots f JOIN latest l ON l.cell_id = f.cell_id AND l.issue = f.issue_time_utc
                WHERE f.model = ? AND f.valid_time_utc > ? AND f.valid_time_utc <= ?
                GROUP BY f.cell_id)""",
-        (MODEL, MODEL, _stamp(now), _stamp(now + timedelta(hours=24))),
+        (MODEL, _stamp(now - timedelta(days=3)), MODEL, _stamp(now), _stamp(now + timedelta(hours=24))),
     ).fetchone()
     return (row[0], row[1]) if row else (None, None)
 

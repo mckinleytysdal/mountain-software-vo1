@@ -20,6 +20,7 @@ import sqlite3
 from pathlib import Path
 
 DEFAULT_DB_PATH = Path("data/processed/mountain.sqlite")
+BUSY_TIMEOUT_S = 30.0  # wait this long for another writer before "database is locked"
 
 MIGRATIONS: list[str] = [
     # 1: Module 1, route points
@@ -726,6 +727,95 @@ MIGRATIONS: list[str] = [
         PRIMARY KEY (read_id, quote, label)
     );
     """,
+    # 21: P6-11, P6-14 and P6-15: the always-on service's job table, full-range weather grids, satellite scenes
+    """
+    INSERT INTO data_sources (source_id, name, url, licence, terms_note) VALUES
+    ('eccc_hrdps_grid', 'HRDPS 2.5 km full grid (Environment and Climate Change Canada, MSC Datamart)',
+     'https://dd.weather.gc.ca/', 'ECCC Data Servers End-use Licence',
+     'Attribute "Data Source: Environment and Climate Change Canada". New files are found through the AMQPS announcement service, as the usage policy asks, never by listing folders. Grids stay in git-ignored data/raw/hrdps/.'),
+    ('sentinel2_l2a', 'Copernicus Sentinel-2 surface reflectance (Element 84 Earth Search, AWS open data)',
+     'https://earth-search.aws.element84.com/v1', 'Copernicus Sentinel data, free and open',
+     'Attribute "Contains modified Copernicus Sentinel data [year]". Windows around peaks stay in git-ignored data/raw/sentinel2/.');
+
+    CREATE TABLE service_jobs (
+        job              TEXT PRIMARY KEY,
+        next_due_utc     TEXT NOT NULL,
+        last_start_utc   TEXT,
+        last_finish_utc  TEXT,
+        last_ok_utc      TEXT,
+        last_exit        INTEGER,
+        failures         INTEGER NOT NULL DEFAULT 0,
+        last_message     TEXT
+    );
+
+    CREATE TABLE hrdps_grids (
+        issue_time_utc   TEXT NOT NULL,
+        lead_hour        INTEGER NOT NULL,
+        valid_time_utc   TEXT NOT NULL,
+        raw_path         TEXT NOT NULL,
+        n_fields         INTEGER NOT NULL,
+        size_bytes       INTEGER NOT NULL,
+        stored_utc       TEXT NOT NULL,
+        method_version   TEXT NOT NULL,
+        PRIMARY KEY (issue_time_utc, lead_hour)
+    );
+
+    -- One satellite pass over one peak. Percentages are of the window's pixels, 0 to 100.
+    CREATE TABLE satellite_scenes (
+        peak_id          TEXT NOT NULL REFERENCES peaks(peak_id),
+        scene_id         TEXT NOT NULL,
+        acquired_utc     TEXT NOT NULL,
+        usable_pct       REAL NOT NULL,
+        snow_pct         REAL,
+        bare_pct         REAL,
+        shadow_pct       REAL,
+        class_path       TEXT,
+        image_path       TEXT,
+        source_url       TEXT NOT NULL,
+        fetched_utc      TEXT NOT NULL,
+        method_version   TEXT NOT NULL,
+        PRIMARY KEY (peak_id, scene_id)
+    );
+    """,
+    # 22: P6-16, the local model may also read MIN reports (a new kind means new tables: SQLite cannot change a CHECK)
+    """
+    CREATE TABLE llm_reads_v2 (
+        read_id         INTEGER PRIMARY KEY,
+        kind            TEXT NOT NULL CHECK (kind IN ('web_report', 'capture', 'min')),
+        ref             TEXT NOT NULL,
+        text_sha256     TEXT NOT NULL,
+        model           TEXT NOT NULL,
+        prompt_version  TEXT NOT NULL,
+        read_utc        TEXT NOT NULL,
+        status          TEXT NOT NULL CHECK (status IN ('ok', 'bad_answer', 'error')),
+        n_proposed      INTEGER NOT NULL DEFAULT 0,
+        n_kept          INTEGER NOT NULL DEFAULT 0,
+        note            TEXT,
+        seconds         REAL,
+        UNIQUE (kind, ref, text_sha256, model, prompt_version)
+    );
+
+    CREATE TABLE llm_facts_v2 (
+        read_id         INTEGER NOT NULL REFERENCES llm_reads_v2(read_id) ON DELETE CASCADE,
+        kind            TEXT NOT NULL,
+        ref             TEXT NOT NULL,
+        label           TEXT NOT NULL CHECK (label IN ('loaded', 'scoured', 'mixed', 'none_seen')),
+        quote           TEXT NOT NULL CHECK (length(quote) <= 200),
+        aspect          TEXT,
+        place           TEXT,
+        peak_id         TEXT REFERENCES peaks(peak_id),
+        peak_how        TEXT,
+        method_version  TEXT NOT NULL,
+        PRIMARY KEY (read_id, quote, label)
+    );
+
+    INSERT INTO llm_reads_v2 SELECT * FROM llm_reads;
+    INSERT INTO llm_facts_v2 SELECT * FROM llm_facts;
+    DROP TABLE llm_facts;
+    DROP TABLE llm_reads;
+    ALTER TABLE llm_reads_v2 RENAME TO llm_reads;
+    ALTER TABLE llm_facts_v2 RENAME TO llm_facts;
+    """,
 ]
 
 
@@ -737,9 +827,12 @@ def connect(path: Path | str = DEFAULT_DB_PATH, *, check_same_thread: bool = Tru
     """
     if str(path) != ":memory:":
         Path(path).parent.mkdir(parents=True, exist_ok=True)
-    conn = sqlite3.connect(str(path), check_same_thread=check_same_thread)
+    conn = sqlite3.connect(str(path), check_same_thread=check_same_thread, timeout=BUSY_TIMEOUT_S)
     conn.row_factory = sqlite3.Row
     conn.execute("PRAGMA foreign_keys = ON")
+    if str(path) != ":memory:":
+        # Readers keep reading while one collector writes (P6-11).
+        conn.execute("PRAGMA journal_mode = WAL")
     migrate(conn)
     return conn
 

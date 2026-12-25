@@ -5,7 +5,7 @@ Run from the repository folder:
     uv sync --group app
     uv run streamlit run app/Home.py
 
-Pages (left sidebar): Overview, Peak, Input, Research, Data health, Decisions, Search.
+Pages (left sidebar): Overview, Peak, Input, Research, Data health, Decisions, Search, Topo map.
 Every number comes from your own database or the docs in this repository.
 """
 
@@ -39,6 +39,7 @@ st.markdown(
     "- **Research**: results so far, with their uncertainty, and the research log.\n"
     "- **Data health**: what is stored, how fresh it is, and buttons that run each pipeline step.\n"
     "- **Decisions**: every design decision and its reason.\n"
-    "- **Search**: every peak, web report, MIN report and observation, by title, place and quote."
+    "- **Search**: every peak, web report, MIN report and observation, by title, place and quote.\n"
+    "- **Topo map**: a peak in 3D with every 30 m of ground scored, for the last 72 h, the forecast, or any wind direction."
 )
 footer()

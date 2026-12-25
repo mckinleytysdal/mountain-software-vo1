@@ -1,0 +1,398 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Topo map, Mountain Software</title>
+<link rel="stylesheet" href="https://unpkg.com/maplibre-gl@5.24.2/dist/maplibre-gl.css"
+      integrity="sha384-uTttxo/aOKbdE5RlD/SPzSDoDmNvGlUYPjONi2MN/b7c9HPSvW07OIuyP7uL6jxK" crossorigin="anonymous">
+<style>
+  :root {
+    --slate: #1b2a35;      /* panel: wet limestone at dusk */
+    --slate-2: #263945;
+    --line: #3d5361;
+    --frost: #eaf1f4;      /* text */
+    --mist: #a9bcc7;       /* quiet text */
+    --ice: #7ec8d3;        /* controls and the wind needle */
+    --type: Bahnschrift, "DIN Alternate", "Barlow Semi Condensed", "Roboto Condensed", "Segoe UI", sans-serif;
+  }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; }
+  body { display: grid; grid-template-columns: 316px 1fr; background: var(--slate); color: var(--frost); font: 15px/1.45 var(--type); }
+  #map { min-width: 0; height: 100%; background: #0f1a22; }
+  #panel { height: 100%; overflow-y: auto; padding: 18px 18px 14px; scrollbar-width: thin; scrollbar-color: var(--line) transparent; }
+  h1 { margin: 0; font-size: 25px; line-height: 1.12; font-weight: 600; text-wrap: balance; }
+  .where { margin: 3px 0 0; color: var(--mist); font-variant-numeric: tabular-nums; }
+  fieldset { border: 0; margin: 18px 0 0; padding: 0; min-width: 0; }
+  legend, .head { padding: 0; margin: 0 0 6px; color: var(--mist); font-size: 14px; }
+  .seg { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; background: var(--slate-2); border-radius: 5px; }
+  .seg.stack { grid-auto-flow: row; }
+  .seg label { position: relative; cursor: pointer; }
+  .seg input { position: absolute; inset: 0; opacity: 0; margin: 0; cursor: pointer; }
+  .seg span { display: block; padding: 6px 9px; border-radius: 5px; text-align: center; }
+  .seg.stack span { text-align: left; }
+  .seg input:checked + span { background: var(--ice); color: #0f1f28; }
+  .seg input:focus-visible + span, button:focus-visible, a:focus-visible, #rose:focus-visible, input[type=range]:focus-visible {
+    outline: 2px solid var(--frost); outline-offset: 2px; }
+  #rose { display: block; width: 208px; height: 208px; margin: 6px auto 0; touch-action: none; cursor: grab; border-radius: 50%; }
+  #rose:active { cursor: grabbing; }
+  #rose text { font: 600 15px var(--type); fill: var(--mist); text-anchor: middle; dominant-baseline: central; user-select: none; }
+  #rose .deg { font-size: 25px; fill: var(--frost); }
+  #rose .from { font-size: 13px; font-weight: 400; }
+  .facts { margin: 0; }
+  .facts b { font-weight: 600; font-variant-numeric: tabular-nums; }
+  .tag { display: inline-block; padding: 1px 7px; margin-right: 4px; border: 1px solid var(--ice); border-radius: 3px; color: var(--ice); font-size: 13px; }
+  .key { list-style: none; margin: 0; padding: 0; }
+  .key li { display: flex; align-items: center; gap: 8px; padding: 1.5px 0; }
+  .key i { flex: none; width: 26px; height: 13px; border-radius: 2px; }
+  .note { color: var(--mist); font-size: 13.5px; margin: 7px 0 0; }
+  .row { display: flex; align-items: center; gap: 10px; margin-top: 12px; }
+  .row input[type=range] { flex: 1; min-width: 0; accent-color: var(--ice); }
+  .row label.check { display: flex; gap: 6px; align-items: center; cursor: pointer; }
+  .row input[type=checkbox] { accent-color: var(--ice); width: 16px; height: 16px; margin: 0; }
+  #read { margin-top: 18px; padding-top: 12px; border-top: 1px solid var(--line); min-height: 92px; }
+  #read dl { display: grid; grid-template-columns: auto 1fr; gap: 1px 12px; margin: 0; }
+  #read dt { color: var(--mist); }
+  #read dd { margin: 0; font-variant-numeric: tabular-nums; }
+  a { color: var(--ice); }
+  .foot { margin-top: 16px; padding-top: 12px; border-top: 1px solid var(--line); }
+  .foot p { margin: 0 0 6px; }
+  .summit { color: #fff; font: 600 14px var(--type); text-shadow: 0 0 3px #0f1a22, 0 0 3px #0f1a22, 0 0 6px #0f1a22; white-space: nowrap; pointer-events: none; }
+  .summit::before { content: ""; display: block; margin: 0 auto 1px; width: 0; border: 6px solid transparent; border-top: 0; border-bottom: 9px solid #fff; filter: drop-shadow(0 0 1.5px #0f1a22); }
+  .summit.other { font-weight: 400; font-size: 12.5px; }
+  .summit.other::before { border-width: 0 4px 6px; }
+  .maplibregl-popup-content { background: var(--slate); color: var(--frost); font: 14px/1.4 var(--type); border-radius: 5px; padding: 11px 13px; }
+  .maplibregl-popup-content p { margin: 0 0 3px; }
+  .maplibregl-popup-tip { border-top-color: var(--slate) !important; border-bottom-color: var(--slate) !important; }
+  .maplibregl-popup-close-button { color: var(--mist); font-size: 18px; padding: 0 7px; }
+  #fail { display: none; padding: 24px; max-width: 46ch; }
+  @media (max-width: 720px) {
+    body { grid-template-columns: 1fr; grid-template-rows: 56% 44%; }
+    #map { grid-row: 1; }
+    #panel { grid-row: 2; }
+  }
+</style>
+</head>
+<body>
+<section id="panel" aria-label="Map controls">
+  <h1 id="name"></h1>
+  <p class="where" id="where"></p>
+
+  <fieldset><legend>Colour the ground by</legend>
+    <div class="seg stack" id="layer">
+      <label><input type="radio" name="layer" value="m1" checked><span>Wind loading (M1)</span></label>
+      <label><input type="radio" name="layer" value="compare"><span>M1 against the aspect rule (B0)</span></label>
+      <label><input type="radio" name="layer" value="aspect"><span>Aspect</span></label>
+      <label><input type="radio" name="layer" value="slope"><span>Slope angle</span></label>
+      <label><input type="radio" name="layer" value="none"><span>Nothing, map only</span></label>
+    </div>
+  </fieldset>
+
+  <fieldset id="whenbox"><legend>Wind from</legend>
+    <div class="seg stack" id="when"></div>
+    <svg id="rose" viewBox="-104 -104 208 208" role="slider" tabindex="0" aria-label="Wind from, degrees"
+         aria-valuemin="0" aria-valuemax="359"></svg>
+  </fieldset>
+  <p class="facts note" id="facts"></p>
+
+  <fieldset><legend id="keyhead"></legend>
+    <ul class="key" id="key"></ul>
+    <p class="note" id="keynote"></p>
+  </fieldset>
+
+  <fieldset><legend>Base map</legend>
+    <div class="seg" id="base">
+      <label><input type="radio" name="base" value="topo" checked><span>Topo sheet</span></label>
+      <label><input type="radio" name="base" value="relief"><span>Dark relief</span></label>
+    </div>
+    <div class="row"><label for="opacity">Colour strength</label><input id="opacity" type="range" min="0" max="100" value="62"></div>
+    <div class="row">
+      <label class="check"><input id="three" type="checkbox" checked>3D</label>
+      <label class="check"><input id="lines" type="checkbox">100 m contours</label>
+      <label class="check"><input id="reports" type="checkbox" checked>Reports</label>
+    </div>
+  </fieldset>
+
+  <div id="read" aria-live="polite"></div>
+
+  <div class="foot">
+    <p><a id="official" target="_blank" rel="noopener">Read the official Avalanche Canada forecast</a></p>
+    <p class="note" id="small"></p>
+  </div>
+</section>
+<div id="map" role="region" aria-label="Topographic map"></div>
+<div id="fail"></div>
+
+<script id="data" type="application/json">__DATA__</script>
+<script src="https://unpkg.com/maplibre-gl@5.24.2/dist/maplibre-gl.js"
+        integrity="sha384-X6kbdejl82fAIaiA17OIV7LfhWyT6rQvwuUjE6h1+vcrMM+DMjVkzy6lgHDrNksF" crossorigin="anonymous"></script>
+<script>
+const D = JSON.parse(document.getElementById("data").textContent);
+const $ = id => document.getElementById(id);
+const [H, W] = D.shape, N = H * W, NONE = 255, NONE16 = 65535, CALM = 254;
+const POINTS = ["N", "NNE", "NE", "ENE", "E", "ESE", "SE", "SSE", "S", "SSW", "SW", "WSW", "W", "WNW", "NW", "NNW"];
+const compass = deg => POINTS[Math.round(deg / 22.5) % 16];
+const rgb = hex => [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16));
+const RANK = D.style.rank.map(rgb), ASPECT = D.style.aspect.map(rgb), SLOPE = D.style.slope.map(rgb), COMPARE = D.style.compare.map(rgb);
+const state = { layer: "m1", when: 0, wind: 270, base: "topo" };
+const G = {};       // the unpacked grids
+let map, dial = null; // dial = ranks for the compass wind
+let picked = null;
+
+async function unpack() {
+  const raw = Uint8Array.from(atob(D.blob), c => c.charCodeAt(0));
+  const buf = await new Response(new Blob([raw]).stream().pipeThrough(new DecompressionStream("deflate"))).arrayBuffer();
+  const kind = { u1: Uint8Array, i1: Int8Array, i2: Int16Array, u2: Uint16Array };
+  for (const [name, l] of Object.entries(D.layers)) G[name] = new kind[l.type](buf, l.at, l.n);
+}
+
+// Shelter from one steady wind, ranked over the map: 0 = most exposed, 1 = most sheltered.
+function rankWind(deg) {
+  const step = 360 / D.directions, pos = deg / step, lo = Math.floor(pos) % D.directions, hi = (lo + 1) % D.directions, f = pos - Math.floor(pos);
+  const sx = new Float32Array(N), bins = new Uint32Array(2541);
+  let n = 0;
+  for (let i = 0; i < N; i++) {
+    const a = G.sx[lo * N + i], b = G.sx[hi * N + i];
+    if (a === -128 || b === -128) { sx[i] = NaN; continue; }
+    sx[i] = a + (b - a) * f;
+    bins[Math.round((sx[i] + 127) * 10)]++; n++;
+  }
+  const rank = new Float32Array(2541);
+  for (let k = 0, below = 0; k < bins.length; below += bins[k++]) rank[k] = (below + (bins[k] - 1) / 2) / (n - 1);
+  const out = new Uint8Array(N), lee = new Uint8Array(N), down = (deg + 180) % 360;
+  for (let i = 0; i < N; i++) {
+    out[i] = Number.isNaN(sx[i]) ? NONE : Math.floor(rank[Math.round((sx[i] + 127) * 10)] * 250 + 1e-4); // down, as in the stored ranks
+    const off = Math.abs(G.aspect[i] / 100 - down);
+    lee[i] = G.aspect[i] === NONE16 || out[i] === NONE ? NONE : (Math.min(off, 360 - off) <= D.b0_half_window_deg ? 250 : 0);
+  }
+  return { deg, m1: out, b0: lee };
+}
+
+const scores = () => state.when === "dial" ? dial : { m1: G["m1_" + state.when], b0: G["b0_" + state.when] };
+const fifth = v => Math.min(4, Math.floor(v / 50));
+
+function colourAt(i, s) {
+  if (state.layer === "aspect") return G.aspect[i] === NONE16 ? null : ASPECT[Math.round(G.aspect[i] / 4500) % 8];
+  if (state.layer === "slope") {
+    if (G.slope[i] === NONE16) return null;
+    let k = D.style.slope_steps.length - 1;
+    while (k && G.slope[i] < D.style.slope_steps[k] * 100) k--;
+    return SLOPE[k];
+  }
+  if (s.m1[i] >= CALM) return null;
+  if (state.layer === "m1") return RANK[fifth(s.m1[i])];
+  const m = s.m1[i] >= 200, b = s.b0[i] !== NONE && s.b0[i] >= 125; // top fifth; leeward at least half the hours
+  return m && b ? COMPARE[0] : m ? COMPARE[1] : b ? COMPARE[2] : null;
+}
+
+const canvas = Object.assign(document.createElement("canvas"), { width: W, height: H });
+function paint() {
+  const ctx = canvas.getContext("2d"), img = ctx.createImageData(W, H);
+  if (state.layer !== "none") {
+    const s = scores();
+    for (let i = 0; i < N; i++) {
+      const c = colourAt(i, s);
+      if (c) { img.data.set(c, i * 4); img.data[i * 4 + 3] = 255; }
+    }
+  }
+  ctx.putImageData(img, 0, 0);
+  return canvas.toDataURL();
+}
+
+const el = (tag, text, cls) => { const e = document.createElement(tag); if (text != null) e.textContent = text; if (cls) e.className = cls; return e; };
+const day = iso => new Date(iso).toLocaleString("en-CA", { timeZone: "UTC", month: "short", day: "numeric", hour: "2-digit", minute: "2-digit", hour12: false }) + " UTC";
+
+function describe() {
+  const wind = state.layer === "m1" || state.layer === "compare", isDial = state.when === "dial";
+  $("whenbox").hidden = !wind; $("facts").hidden = !wind;
+  $("rose").style.display = isDial ? "block" : "none";
+  const facts = $("facts"); facts.replaceChildren();
+  if (isDial) {
+    facts.append(el("span", "What if", "tag"), `One steady wind from ${compass(state.wind)}. Turn the compass, or use the arrow keys. This shows shelter only: no wind speed, no snow.`);
+  } else {
+    const w = D.windows[state.when];
+    facts.append(el("span", w.forecast ? "Forecast" : "Past hours, from the model", "tag"));
+    if (!w.hours_used) facts.append("No usable model weather at the summit for these hours.");
+    else {
+      facts.append("Summit wind passed ", el("b", D.threshold_kmh + " km/h"), " in ", el("b", w.transport_hours), " of ", el("b", w.hours_used), " hours",
+        w.max_wind_kmh == null ? "" : `, peak ${w.max_wind_kmh} km/h`, w.snowfall_cm == null ? "." : `, with ${w.snowfall_cm} cm of model snow.`);
+      if (w.hours_used < w.hours) facts.append(` Only ${w.hours_used} of ${w.hours} hours have weather on the whole map; only those are scored.`);
+      if (!w.ranked) facts.append(w.all_calm ? ` Wind stayed under ${D.threshold_kmh} km/h everywhere on this map, so nothing is ranked.` : " Every cell scores the same, so nothing is ranked.");
+      if (w.no_weather) facts.append(" Part of the map has no weather and is left uncoloured.");
+      facts.append(w.data_age_h == null ? " Data age unknown." : ` Newest model run used: ${w.data_age_h} h old.`);
+      if (w.stitched_share) facts.append(` ${Math.max(1, Math.round(w.stitched_share * 100))}% of the hours read, recent snowfall included, come from an archive that does not say which model run they are from.`);
+    }
+  }
+  const key = $("key"); key.replaceChildren();
+  const item = (colour, text) => { const li = el("li"), i = el("i"); i.style.background = colour; li.append(i, text); key.append(li); };
+  const notes = {
+    m1: isDial ? "Ranked over this map. Dark ground is the most sheltered from this wind, where blown snow could settle; pale ground is the most exposed to it."
+               : "Ranked over this map and these hours only. A dark cell is more exposed to loading than the rest of the map, not necessarily loaded. Long straight edges are borders between weather-model cells, not terrain.",
+    compare: "The project's question, drawn: where the terrain index and the plain aspect rule point to different ground.",
+    aspect: "The way each slope faces, from true north.",
+    slope: "From a 30 m grid, so short steep steps and small cliffs are smoothed away.",
+    none: "" };
+  $("keyhead").textContent = { m1: isDial ? "Shelter from this wind" : D.label[0].toUpperCase() + D.label.slice(1), compare: isDial ? "Most sheltered from this wind according to" : "Highest relative exposure according to", aspect: "Slope faces", slope: "Slope angle", none: "" }[state.layer];
+  if (state.layer === "m1") [...D.style.rank].map((c, i) => [c, D.style.rank_names[i]]).reverse().forEach(([c, n]) => item(c, n[0].toUpperCase() + n.slice(1)));
+  if (state.layer === "compare") (isDial ? ["Both", "Terrain shelter only (top fifth)", "Aspect rule only (leeward)"] : ["Both methods", "M1 only (its top fifth)", "B0 only (leeward half the time or more)"]).forEach((n, i) => item(D.style.compare[i], n));
+  if (wind && !isDial && D.windows[state.when].calm_share > 0) item("transparent", state.layer === "compare" ? `Uncoloured: neither, or wind under ${D.threshold_kmh} km/h` : `Uncoloured: wind stayed under ${D.threshold_kmh} km/h`);
+  if (state.layer === "aspect") ["North", "Northeast", "East", "Southeast", "South", "Southwest", "West", "Northwest"].forEach((n, i) => item(D.style.aspect[i], n));
+  if (state.layer === "slope") D.style.slope_steps.forEach((s, i, all) => item(D.style.slope[i], i + 1 < all.length ? `${s} to ${all[i + 1]}°` : `${s}° and steeper`));
+  $("keynote").textContent = notes[state.layer];
+}
+
+function readout() {
+  const box = $("read"); box.replaceChildren();
+  if (picked == null) { box.append(el("p", "Click the coloured ground to read one 30 m cell.", "note")); return; }
+  const i = picked, s = scores(), dl = el("dl");
+  const add = (k, v) => dl.append(el("dt", k), el("dd", v));
+  add("Elevation", G.elev[i] + " m");
+  add("Faces", G.aspect[i] === NONE16 ? "flat" : `${compass(G.aspect[i] / 100)}, ${Math.round(G.aspect[i] / 100) % 360}°`);
+  add("Slope", G.slope[i] === NONE16 ? "unknown" : Math.round(G.slope[i] / 100) + "°");
+  add("Landform", D.landforms[G.landform[i]] || "unknown");
+  if (state.layer !== "m1" && state.layer !== "compare") { box.append(dl); return; } // no score without its wind and data age beside it
+  add("Wind from", state.when === "dial" ? compass(state.wind) + ", what if" : D.windows[state.when].name.toLowerCase() + (D.windows[state.when].forecast ? ", forecast" : ""));
+  if (s.m1[i] === CALM) add("Score", `not ranked, wind stayed under ${D.threshold_kmh} km/h`);
+  else if (s.m1[i] === NONE) add("Score", "no ranking here");
+  else {
+    const isDial = state.when === "dial";
+    add(isDial ? "Shelter" : "M1", `${Math.round(s.m1[i] / 2.5)} of 100, ${D.style.rank_names[fifth(s.m1[i])]}`);
+    add("B0", s.b0[i] === NONE ? "flat, no aspect" : isDial ? (s.b0[i] ? "leeward" : "not leeward") : `leeward ${Math.round(s.b0[i] / 2.5)}% of hours`);
+  }
+  box.append(dl);
+}
+
+function refresh() {
+  if (state.when === "dial" && (!dial || dial.deg !== state.wind)) dial = rankWind(state.wind);
+  describe(); readout();
+  if (map && map.getSource("score")) map.getSource("score").updateImage({ url: paint() });
+}
+
+function rose() {
+  const ns = "http://www.w3.org/2000/svg", svg = $("rose");
+  const add = (tag, attrs, text) => { const e = document.createElementNS(ns, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); if (text != null) e.textContent = text; svg.append(e); return e; };
+  add("circle", { r: 101, fill: "#263945", stroke: "#3d5361", "stroke-width": 1.5 });
+  for (let d = 0; d < 360; d += 10) add("line", { x1: 0, x2: 0, y1: -98, y2: d % 90 ? (d % 30 ? -92 : -87) : -84, stroke: d % 90 ? "#6d8493" : "#eaf1f4", "stroke-width": d % 90 ? 1 : 2, transform: `rotate(${d})` });
+  [["N", 0, -70], ["E", 70, 0], ["S", 0, 70], ["W", -70, 0]].forEach(([t, x, y]) => add("text", { x, y }, t));
+  const needle = add("g", {});
+  const arrow = document.createElementNS(ns, "path");
+  arrow.setAttribute("d", "M0 -40 L-13 -80 L0 -101 L13 -80 Z"); arrow.setAttribute("fill", "#7ec8d3"); arrow.setAttribute("stroke", "#0f1f28");
+  needle.append(arrow);
+  const deg = add("text", { class: "deg", y: -5 }), from = add("text", { class: "from", y: 17 });
+  let queued = false;
+  const set = d => {
+    state.wind = ((Math.round(d) % 360) + 360) % 360;
+    needle.setAttribute("transform", `rotate(${state.wind})`);
+    deg.textContent = state.wind + "°"; from.textContent = "from " + compass(state.wind);
+    svg.setAttribute("aria-valuenow", state.wind); svg.setAttribute("aria-valuetext", `${state.wind} degrees, from ${compass(state.wind)}`);
+    if (state.when === "dial" && !queued) { queued = true; requestAnimationFrame(() => { queued = false; refresh(); }); }
+  };
+  const turn = e => { const b = svg.getBoundingClientRect(); set(Math.atan2(e.clientX - b.x - b.width / 2, b.y + b.height / 2 - e.clientY) * 180 / Math.PI); };
+  svg.addEventListener("pointerdown", e => { svg.setPointerCapture(e.pointerId); turn(e); });
+  svg.addEventListener("pointermove", e => { if (svg.hasPointerCapture(e.pointerId)) turn(e); });
+  svg.addEventListener("keydown", e => {
+    const by = { ArrowRight: 5, ArrowUp: 5, ArrowLeft: -5, ArrowDown: -5, PageUp: 45, PageDown: -45 }[e.key];
+    if (by) { e.preventDefault(); set(state.wind + by); }
+  });
+  set(state.wind);
+}
+
+function cellAt(lngLat) {
+  const m = maplibregl.MercatorCoordinate.fromLngLat(lngLat), x = m.x - D.place.origin[0], y = m.y - D.place.origin[1];
+  const at = c => Math.round(c[0] * x + c[1] * y + c[2]), r = at(D.place.row), c = at(D.place.col);
+  return r >= 0 && c >= 0 && r < H && c < W && G.elev[r * W + c] !== -9999 ? r * W + c : null;
+}
+
+function drawMap() {
+  const dem = () => ({ type: "raster-dem", encoding: "terrarium", tileSize: 256, maxzoom: 13,
+    tiles: ["https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png"],
+    attribution: '3D shape: <a href="https://github.com/tilezen/joerd/blob/master/docs/attribution.md">Terrain Tiles</a>' });
+  map = new maplibregl.Map({
+    container: "map", center: [D.peak.lon, D.peak.lat], zoom: 12.6, pitch: 58, bearing: -20, maxPitch: 78, minZoom: 8, maxZoom: 16.5,
+    attributionControl: { compact: true, customAttribution: "Scores and contours: NRCan MRDEM-30 (OGL-Canada 2.0), contains modified Copernicus GLO-30 data. Weather: Open-Meteo.com, GEM HRDPS (ECCC)" },
+    style: { version: 8,
+      sources: {
+        topo: { type: "raster", tileSize: 512, attribution: 'Topo sheet: Toporama, <a href="https://open.canada.ca/en/open-government-licence-canada">Natural Resources Canada, OGL-Canada 2.0</a>',
+          tiles: ["https://maps.geogratis.gc.ca/wms/toporama_en?SERVICE=WMS&VERSION=1.1.1&REQUEST=GetMap&LAYERS=WMS-Toporama&STYLES=&SRS=EPSG:3857&BBOX={bbox-epsg-3857}&WIDTH=512&HEIGHT=512&FORMAT=image/png"] },
+        shape: dem(), shade: dem(),
+        score: { type: "image", url: paint(), coordinates: D.place.corners },
+        lines: { type: "geojson", data: D.contours },
+        reports: { type: "geojson", data: { type: "FeatureCollection", features: D.reports.map((r, i) => ({ type: "Feature", properties: { i, wind: !!r.wind }, geometry: { type: "Point", coordinates: [r.lon, r.lat] } })) } },
+      },
+      layers: [
+        { id: "ground", type: "background", paint: { "background-color": "#22323d" } },
+        { id: "topo", type: "raster", source: "topo" },
+        { id: "shade", type: "hillshade", source: "shade", paint: { "hillshade-exaggeration": 0.35, "hillshade-shadow-color": "#13212b", "hillshade-highlight-color": "#ffffff", "hillshade-accent-color": "#13212b" } },
+        { id: "score", type: "raster", source: "score", paint: { "raster-opacity": 0.62, "raster-resampling": "nearest", "raster-fade-duration": 0 } },
+        { id: "lines", type: "line", source: "lines", layout: { visibility: "none" }, paint: { "line-color": "#5b3a29", "line-opacity": ["case", ["get", "index"], 0.85, 0.42], "line-width": ["case", ["get", "index"], 1.5, 0.7] } },
+        { id: "reports", type: "circle", source: "reports", paint: { "circle-radius": ["case", ["get", "wind"], 7, 5], "circle-color": ["case", ["get", "wind"], "#7ec8d3", "#eaf1f4"], "circle-stroke-color": "#0f1f28", "circle-stroke-width": 2 } },
+      ],
+      terrain: { source: "shape", exaggeration: 1 },
+      sky: { "sky-color": "#8fb3c9", "horizon-color": "#dfe9ee", "fog-color": "#dfe9ee", "sky-horizon-blend": 0.6, "horizon-fog-blend": 0.6, "fog-ground-blend": 0.85 },
+    },
+  });
+  map.addControl(new maplibregl.NavigationControl({ visualizePitch: true }), "top-right");
+  map.addControl(new maplibregl.FullscreenControl(), "top-right");
+  map.addControl(new maplibregl.ScaleControl({ unit: "metric" }), "bottom-left");
+  // On a phone the open credit line hides a third of the map: fold it into its "i" button once shown.
+  if (innerWidth <= 720) map.once("load", () => { const a = document.querySelector(".maplibregl-ctrl-attrib"); a.classList.remove("maplibregl-compact-show"); a.removeAttribute("open"); });
+  const summit = (p, cls) => new maplibregl.Marker({ element: el("div", p.name, "summit " + cls), anchor: "top" }).setLngLat([p.lon, p.lat]).addTo(map);
+  D.others.forEach(p => summit(p, "other"));
+  summit(D.peak, "");
+  map.on("click", e => {
+    const hit = map.queryRenderedFeatures(e.point, { layers: ["reports"] })[0];
+    if (!hit) { picked = cellAt(e.lngLat); readout(); return; }
+    const r = D.reports[hit.properties.i], body = el("div"), title = el(r.url ? "a" : "b", r.title);
+    if (r.url) { title.href = r.url; title.target = "_blank"; title.rel = "noopener"; }
+    const line = el("p"); line.append(title);
+    body.append(line, el("p", `${r.kind}, ${r.date}`), el("p", r.reviewed ? `Wind effect, reviewed by a person: ${r.wind}.` : r.wind ? `Wind effect proposed by a text rule, not reviewed: ${r.wind}.` : "No wind effect on record."));
+    new maplibregl.Popup({ maxWidth: "280px" }).setLngLat(hit.geometry.coordinates).setDOMContent(body).addTo(map);
+  });
+  map.on("mousemove", e => { map.getCanvas().style.cursor = map.queryRenderedFeatures(e.point, { layers: ["reports"] }).length ? "pointer" : ""; });
+}
+
+function setBase() {
+  const dark = state.base === "relief";
+  map.setLayoutProperty("topo", "visibility", dark ? "none" : "visible");
+  map.setPaintProperty("shade", "hillshade-exaggeration", dark ? 0.75 : 0.35);
+  map.setPaintProperty("shade", "hillshade-highlight-color", dark ? "#9db9c8" : "#ffffff");
+  map.setPaintProperty("lines", "line-color", dark ? "#cfe0e8" : "#5b3a29");
+  $("lines").checked = dark; // the topo sheet prints its own contours
+  map.setLayoutProperty("lines", "visibility", dark ? "visible" : "none");
+}
+
+(async () => {
+  $("name").textContent = D.peak.name;
+  $("where").textContent = `${D.peak.elev_m ? Math.round(D.peak.elev_m) + " m, " : ""}as of ${day(D.as_of)}`;
+  $("official").href = D.avcan;
+  $("small").textContent = `Exploratory research output: ${D.label}, not a hazard rating, not an official warning, not an observation. ` +
+    `${D.reports.length} dated reports within ${D.nearby_km} km. Wind effect in blue. Method ${D.method}.`;
+  [...D.windows.map((w, i) => [i, w.name]), ["dial", "Any direction: turn the compass"]].forEach(([v, n], i) => {
+    const l = el("label"), input = Object.assign(document.createElement("input"), { type: "radio", name: "when", value: v, checked: i === 0 });
+    l.append(input, el("span", n)); $("when").append(l);
+  });
+  if (!window.maplibregl) {
+    $("map").style.display = "none"; $("fail").style.display = "block";
+    $("fail").textContent = "The map library did not load. Connect to the internet and reload the page: the map sheet and the 3D shape are fetched as you move.";
+    return;
+  }
+  await unpack();
+  // Open on the first window that has a ranking; with none, on the compass.
+  const first = D.windows.findIndex(w => w.ranked);
+  state.when = first < 0 ? "dial" : first;
+  document.querySelector(`input[name=when][value="${state.when}"]`).checked = true;
+  rose();
+  if (state.when === "dial") dial = rankWind(state.wind);
+  drawMap();
+  refresh();
+  $("layer").addEventListener("change", e => { state.layer = e.target.value; refresh(); });
+  $("when").addEventListener("change", e => { state.when = e.target.value === "dial" ? "dial" : +e.target.value; refresh(); });
+  $("base").addEventListener("change", e => { state.base = e.target.value; setBase(); });
+  $("opacity").addEventListener("input", e => map.setPaintProperty("score", "raster-opacity", e.target.value / 100));
+  $("three").addEventListener("change", e => { map.setTerrain(e.target.checked ? { source: "shape", exaggeration: 1 } : null); map.easeTo({ pitch: e.target.checked ? 58 : 0, bearing: e.target.checked ? -20 : 0 }); });
+  const toggle = id => $(id).addEventListener("change", e => map.setLayoutProperty(id, "visibility", e.target.checked ? "visible" : "none"));
+  toggle("lines"); toggle("reports");
+})();
+</script>
+</body>
+</html>

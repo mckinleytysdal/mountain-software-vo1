@@ -67,6 +67,7 @@ search, manual capture, time-decay hypotheses, Windy-inspired views. Briefs are 
 | P6-07b | Meteogram, hour slider and temperature profile (Windy review items 2, 3, 6) | S | P6-07a | done | [brief](phase-6/P6-07b-meteogram.md) |
 | P6-05 | Manual capture (paste a post; text kept private) | S | P6-04 | done | [brief](phase-6/P6-05-capture.md) |
 | P6-03 | Fact extraction with a local model (quotes checked; precision per method) | M | P6-05 | done | [brief](phase-6/P6-03-llm-extraction.md) |
+| P6-08 | Topo map with every terrain cell scored (3D, past and forecast hours, wind compass) | L | P6-07b | done | [brief](phase-6/P6-08-topo-map.md) |
 | P6-06 | Time-decay hypotheses (pluggable decay, compared against labels) | M | P6-03 | blocked: needs at least 10 reviewed labels (see Needs McKinley); D76 deferred the decay rule until it can be tested | - |
 
 ## Needs McKinley (blocking or soon)
@@ -83,6 +84,10 @@ search, manual capture, time-decay hypotheses, Windy-inspired views. Briefs are 
   (the observation link distance); the nearest MIN candidates are 691 m from a route point and 806 m from a
   summit-grid point, and summit grids have no B0/M1 run. Choose: score summit-grid points too (needs Sx for
   peak points), allow a larger distance for MIN labels, or rely on field labels (D69).
+
+- P6-08 finding on that gap: with every terrain cell scored, 37 MIN candidates (14 loaded or scoured) lie inside
+  the scored terrain. Choose: score labels on terrain cells too. It then needs their review and a weather
+  backfill for December 2025 to February 2026 (D86).
 
 - P6-03: mark `data/processed/extract_check.csv` (36 facts: 30 from the rules, 6 from the local model; `y` or
   `n` in the `correct` column), then `uv run mountain extract precision`. Model facts stay unreviewed proposals until then.
@@ -102,9 +107,7 @@ McKinley's direction, 2026-12-17 (needs a short grill before any of it is design
   a method upgrade; the decay rule and half-lives need a decision.
 - **Very clear charts.** Applies to every P4 and P5 chart: plain titles, units, data age,
   no danger-scale colours.
-- **Topo map.** Route points, summit grids and observations on a topographic base map
-  (contours or hillshade), coloured by relative exposure. P5-02 covers a terrain map; a
-  real topo base layer (which tiles, which licence) needs a decision.
+- **Topo map.** Built as P6-08 (D86).
 - **Reasoning page for the average onlooker.** A plain-language "how we got this" page per
   peak and time: each step, the evidence behind it, data age, uncertainty, and links to the
   data sources, the code (GitHub) and the decision log. Extends P4-02 (brief, each sentence

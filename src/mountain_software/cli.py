@@ -386,6 +386,30 @@ def cmd_evaluate(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_topo_export(args: argparse.Namespace) -> int:
+    from .exposure.index import default_as_of
+    from .viewer import topo_map
+
+    conn = db.connect(args.db)
+    if args.as_of:
+        as_of = datetime.strptime(args.as_of, "%Y-%m-%dT%H").replace(tzinfo=UTC)
+    else:
+        as_of, _ = default_as_of(conn)
+    try:
+        payload = topo_map.build(conn, args.peak, as_of)
+    except ValueError as exc:
+        print(f"cannot draw the map: {exc}", file=sys.stderr)
+        return 1
+    out = Path(args.out or f"data/processed/reports/{args.peak}-topo.html")
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(topo_map.render(payload), encoding="utf-8")
+    print(f"{out} ({out.stat().st_size / 1e6:.1f} MB), {payload['peak']['name']} as of {payload['as_of']}")
+    for w in payload["windows"]:
+        print(f"  {w['name']:11s} {w['hours_used']:2d} of {w['hours']} h with weather, {w['transport_hours']} h above "
+              f"{payload['threshold_kmh']:.0f} km/h at the summit")
+    return 0
+
+
 def cmd_daily(args: argparse.Namespace) -> int:
     from .daily import default_steps, describe, run_daily
 
@@ -838,6 +862,14 @@ def build_parser() -> argparse.ArgumentParser:
     wf = web.add_parser("facts", help="newest wind facts found in stored reports, with quotes and links")
     wf.add_argument("--limit", type=int, default=30)
     wf.set_defaults(func=cmd_web_facts)
+
+    topo = sub.add_parser("topo", help="3D topo map of one peak with every terrain cell scored").add_subparsers(
+        dest="action", required=True)
+    te = topo.add_parser("export", help="write the map as one HTML file (needs the internet for the map tiles)")
+    te.add_argument("--peak", required=True)
+    te.add_argument("--as-of", help="UTC hour YYYY-MM-DDTHH (default: now, or the newest stored weather)")
+    te.add_argument("--out", help="file to write (default: data/processed/reports/<peak>-topo.html)")
+    te.set_defaults(func=cmd_topo_export)
 
     daily = sub.add_parser("daily", help="run every collector once, each guarded (for a scheduler; nothing is scheduled)")
     daily.add_argument("--dry-run", action="store_true", help="print the steps without running them")

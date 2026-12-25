@@ -942,3 +942,46 @@ requests, timer changes or new data fields. A standalone installation without th
 uses the original path. An interrupted helper stops the batch at the next check.
 Dry runs and library calls remain independent. Verified with offline CLI tests and a
 desktop checkpoint probe with the work replaced by a stub.
+
+**D86. A topo map that scores every terrain cell (P6-08, 2026-12-24).**
+McKinley offered three directions: a frontend, topo maps, or AI predictions from terrain. The
+topo map was built because it serves all three. A trained model was not: there are 0 reviewed
+labels, so a fitted weight could be neither learned nor tested (M2 stays an upgrade). What is
+predicted instead is M1 itself, computed for hours that have not happened yet.
+*Scores.* B0 and M1 run on every 30 m cell of a peak's DEM window (about 7 x 9 km and 60,000 to
+90,000 cells, about 1 s) instead of 49 summit-grid points. The code is a grid version of the
+scalar functions, and tests compare the two cell by cell. Cells within 300 m of the window's edge
+are left out, because part of their upwind ground is missing. Each cell takes the weather cell of
+its nearest summit-grid point, so borders between model cells can show as straight edges.
+Nothing is stored: maps are recomputed from the database, so there is no new table.
+*Calm ground is not ranked.* The first version drew valley floors as "middle fifth": the wind
+never passed the threshold there, so all shared a score of zero. Ranks now cover only cells where
+snow could have moved in the window; the rest is uncoloured. `index.relative_rank` is unchanged.
+*Windows.* Last 72 h, next 24 h, and 24 to 48 h, from runs published by the as-of time. Past hours
+without such a run fall back to the stitched archive, as everywhere else, and the page says so.
+Forecast windows are tagged "Forecast". Each shows hours covered, hours above the threshold at the
+summit, peak wind, model snowfall and data age, because a rank alone hides how much wind there was.
+*Compass.* For any wind direction the browser ranks Sx alone. It is labelled "What if" and says
+that wind speed and snow are not in it.
+*Base map.* NRCan Toporama (WMS, Open Government Licence - Canada 2.0) is the topo sheet. The 3D
+shape and shading come from the open Terrain Tiles on AWS and feed no score. Contours and click
+readings come from our MRDEM-30 window. This settles the "which tiles, which licence" question in
+the backlog's Ideas.
+*Frontend.* One HTML page with MapLibre GL JS 5.24.2 (BSD-3) from a CDN, pinned with a checksum;
+no Python dependency is added (contourpy comes with matplotlib). Streamlit embeds the page and
+`mountain topo export` writes the same page to a file, which makes it a start for a hosted site
+(roadmap v4). The map needs the internet. The tile servers see which area is viewed; nothing from
+the database is sent. An exported file does hold report titles, dates and links within 15 km, so
+exports stay in git-ignored `data/processed/reports/`.
+*Review.* Codex (gpt-6.3-astra) reviewed the diff and reproduced ten faults, all fixed with tests
+where the code is Python. The ones that changed results: scores are sums over hours, so a weather
+cell with more stored hours ranked higher for that alone (now only hours every cell has are
+summed); missing wind was drawn as calm (now "no weather"); reports from later the same day, or
+published after the as-of time, showed on past maps; and rounding moved about 1% of cells into the
+next fifth. The share of stitched archive hours, fresh-snow history included, is now stated on the
+page. The scalar `features.bilinear` let a missing neighbour with zero weight spoil a height; it
+is fixed too, and no stored value changes because none of the 104 stored DEM files has a hole.
+*Labels.* 37 MIN candidates lie inside the scored terrain; 14 of them are loaded or scoured, all
+from December 2025 to February 2026, for which no weather is stored yet. Scoring labels on terrain
+cells would close the distance gap of D69, once they are reviewed and that weather is backfilled.
+It changes what a label's rank is measured against, so it waits for McKinley's choice.

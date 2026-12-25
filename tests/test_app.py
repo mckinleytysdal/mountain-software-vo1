@@ -9,7 +9,7 @@ st_testing = pytest.importorskip("streamlit.testing.v1")
 ROOT = Path(__file__).resolve().parents[1]
 HOME = str(ROOT / "app/Home.py")
 PAGES = ["1_Overview.py", "2_Peak.py", "3_Input.py", "4_Research.py", "5_Data_health.py", "6_Decisions.py",
-         "7_Search.py"]
+         "7_Search.py", "8_Topo_map.py"]
 
 
 def _app(db_path, page=None, **state):

@@ -59,7 +59,7 @@ Windows PowerShell or any shell, with [uv](https://docs.astral.sh/uv/):
 ```bash
 uv sync --group app                  # install, including the app
 uv run pytest -q                     # full test suite, no network needed
-uv run streamlit run app/Home.py     # local app: Overview, Peak, Input, Research, Data health, Decisions
+uv run streamlit run app/Home.py     # local app: Overview, Peak, Input, Research, Data health, Decisions, Search, Topo map
 ```
 
 The app works on an empty database and says what to load first. Pipeline
@@ -70,6 +70,7 @@ uv run mountain routes load          # routes and summit-point peaks from the ma
 uv run mountain weather cells        # model grid cell of each point
 uv run mountain weather backfill     # archive weather for the manifest windows
 uv run mountain terrain compute      # DEM terrain features and wind shelter
+uv run mountain topo export --peak athabasca   # 3D topo map with every terrain cell scored, as one HTML file
 uv run mountain avcan forecasts      # Avalanche Canada forecasts and areas
 uv run mountain avcan min --since 2026-12-01   # field reports (wind fields only)
 uv run mountain stations collect     # ridge-top stations

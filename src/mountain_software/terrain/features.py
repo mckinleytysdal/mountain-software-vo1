@@ -225,12 +225,11 @@ def bilinear(z: np.ndarray, row: float, col: float) -> float:
     r0, c0 = int(math.floor(row)), int(math.floor(col))
     r1, c1 = min(r0 + 1, nrows - 1), min(c0 + 1, ncols - 1)
     fr, fc = row - r0, col - c0
-    v = (
-        z[r0, c0] * (1 - fr) * (1 - fc)
-        + z[r0, c1] * (1 - fr) * fc
-        + z[r1, c0] * fr * (1 - fc)
-        + z[r1, c1] * fr * fc
-    )
+    v = 0.0
+    for r, wr in ((r0, 1 - fr), (r1, fr)):
+        for c, wc in ((c0, 1 - fc), (c1, fc)):
+            if wr * wc >= 1e-9:  # a neighbour with no weight must not bring in its NaN (D86)
+                v += z[r, c] * wr * wc
     return float(v)
 
 

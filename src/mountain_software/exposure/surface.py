@@ -69,6 +69,7 @@ class SurfaceWindow:
     hours: int  # hours in the window
     hours_used: int  # hours scored: every weather cell on the map has usable wind (0 if the summit's has none)
     transport_hours: int  # of those, wind above the threshold at summit height
+    near_ground_hours: int  # of those, 700 hPa lay below the model ground, so the summit got 10 m wind (D87)
     max_wind_kmh: float | None
     snowfall_cm: float | None
     newest_issue: datetime | None
@@ -150,7 +151,7 @@ def score_window(conn: sqlite3.Connection, t: PeakTerrain, start: datetime, end:
     b0 = np.full(t.grid.z.shape, np.nan)
     moved = np.zeros(t.grid.z.shape, dtype=bool)
     newest: datetime | None = None
-    used = transport = 0
+    used = transport = near_ground = 0
     max_wind = snow_total = None
     summit = tuple(int(round(v)) for v in t.grid.rowcol(*(q[0] for q in demmod.project_points(
         [t.summit_lon], [t.summit_lat], t.grid.crs))))
@@ -198,12 +199,13 @@ def score_window(conn: sqlite3.Connection, t: PeakTerrain, start: datetime, end:
                 s = float(speed[here][0])
                 used += 1
                 transport += s > p.transport_threshold_kmh
+                near_ground += p.wind_level == "blend" and w.z_700_m <= z_cell
                 max_wind = s if max_wind is None else max(max_wind, s)
         if wx:
             net[rows, cols], moved[rows, cols] = total, any_transport
             with np.errstate(invalid="ignore", divide="ignore"):
                 b0[rows, cols] = np.where(counted > 0, lee / counted, np.nan)
     return SurfaceWindow(start, end, as_of, net, moved, rank(np.where(moved, net, np.nan)), b0,
-                         int((end - start).total_seconds() // 3600), used, transport,
+                         int((end - start).total_seconds() // 3600), used, transport, near_ground,
                          max_wind, snow_total, newest,
                          sum(w.product == "historical_stitched" for w in read) / len(read) if read else 0.0)

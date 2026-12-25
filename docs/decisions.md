@@ -1004,3 +1004,17 @@ keep v5, as their reports say. No station cell is affected, so docs/stations.md 
 that ground the model offers only near-surface wind there. Its summit wind is probably too low
 (0 of 72 hours above 25 km/h on 25 December, against 33 at Kitchener). A higher pressure level
 would be needed.
+
+**D88. A basic website of plain files, and the scores plotted against the terrain (P6-09,
+2026-12-24).** `mountain site build` writes a start page with all peaks and one topo map page for
+each (about 1 minute and 200 MB for 52 peaks, in git-ignored `data/processed/site/`). Plain files
+were chosen over a web framework: nothing to run or install, and the same files can be hosted
+later. Entering observations stays in the Streamlit app.
+*Plots.* For each aspect, 200 m elevation band and slope band: the share of its ranked cells in the
+highest fifth of M1. If a feature made no difference every bar would be 20%, so that line is drawn.
+Shares were chosen over cell counts because a map has more ground on some aspects than others.
+Bands with fewer than 50 cells (4.5 ha) are left out. The bars describe what M1 computes from Sx,
+height and wind. They are not evidence of where snow is; that still needs reviewed labels.
+*Start page.* Peaks are coloured by the share of hours with summit wind above the threshold. Unlike
+M1 ranks, which hold within one map only, that compares between peaks. Where the model had no wind
+level above its own ground (D87), the hours are marked "likely too low".

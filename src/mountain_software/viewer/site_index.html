@@ -1,0 +1,194 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mountain Software: wind and snow on the Rockies' high peaks</title>
+<link rel="stylesheet" href="https://unpkg.com/maplibre-gl@5.24.2/dist/maplibre-gl.css"
+      integrity="sha384-uTttxo/aOKbdE5RlD/SPzSDoDmNvGlUYPjONi2MN/b7c9HPSvW07OIuyP7uL6jxK" crossorigin="anonymous">
+<style>
+  :root { --slate: #1b2a35; --slate-2: #263945; --line: #3d5361; --frost: #eaf1f4; --mist: #a9bcc7; --ice: #7ec8d3;
+          --type: Bahnschrift, "DIN Alternate", "Barlow Semi Condensed", "Roboto Condensed", "Segoe UI", sans-serif; }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; }
+  body { display: grid; grid-template-columns: minmax(470px, 36%) 1fr; background: var(--slate); color: var(--frost); font: 15px/1.45 var(--type); }
+  #map { min-width: 0; height: 100%; background: #0f1a22; }
+  #side { display: flex; flex-direction: column; min-height: 0; height: 100%; }
+  header { padding: 18px 20px 12px; }
+  h1 { margin: 0; font-size: 25px; line-height: 1.15; font-weight: 600; text-wrap: balance; }
+  header p { margin: 5px 0 0; color: var(--mist); }
+  #old { color: var(--frost); border-left: 3px solid var(--ice); padding-left: 9px; }
+  .tools { display: grid; gap: 9px; margin-top: 13px; }
+  .seg { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; margin: 0; padding: 0; border: 0; background: var(--slate-2); border-radius: 5px; }
+  .seg label { position: relative; cursor: pointer; }
+  .seg input { position: absolute; inset: 0; margin: 0; opacity: 0; cursor: pointer; }
+  .seg span { display: block; padding: 6px 9px; border-radius: 5px; text-align: center; }
+  .seg input:checked + span { background: var(--ice); color: #0f1f28; }
+  #find { width: 100%; padding: 7px 10px; background: var(--slate-2); color: var(--frost); border: 1px solid var(--line); border-radius: 5px; font: inherit; }
+  #find::placeholder { color: var(--mist); }
+  .seg input:focus-visible + span, a:focus-visible, button:focus-visible, #find:focus-visible { outline: 2px solid var(--frost); outline-offset: 1px; }
+  #list { flex: 1; min-height: 0; overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--line) transparent; border-top: 1px solid var(--line); }
+  table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+  th { position: sticky; top: 0; z-index: 1; background: var(--slate); padding: 0; text-align: right; font-weight: 400; vertical-align: bottom; }
+  th button { width: 100%; padding: 8px 8px 6px; background: none; border: 0; color: var(--mist); font: inherit; font-size: 13.5px; line-height: 1.2; text-align: inherit; cursor: pointer; }
+  th[aria-sort] button { color: var(--frost); text-decoration: underline; text-underline-offset: 4px; }
+  th:first-child, td:first-child { text-align: left; padding-left: 12px; }
+  td { padding: 5px 8px; text-align: right; border-top: 1px solid var(--slate-2); }
+  td:first-child a { color: var(--frost); text-decoration: none; }
+  td:first-child a::after { content: ""; position: absolute; inset: 0; }
+  td small { display: block; color: var(--mist); font-size: 13px; line-height: 1.2; }
+  tbody tr { position: relative; }
+  tbody tr:hover, tbody tr.on { background: var(--slate-2); }
+  .dot { display: inline-block; width: 11px; height: 11px; margin-right: 7px; border-radius: 50%; vertical-align: -1px; }
+  footer { padding: 10px 20px 13px; border-top: 1px solid var(--line); font-size: 13.5px; color: var(--mist); }
+  footer p { margin: 0 0 4px; }
+  a { color: var(--ice); }
+  #key { position: absolute; right: 10px; bottom: 34px; padding: 9px 12px; background: var(--slate); border-radius: 5px; font-size: 13.5px; }
+  #key p { margin: 0 0 4px; max-width: 24ch; line-height: 1.25; }
+  #key div { padding: 1px 0; }
+  .tag { padding: 2px 6px; background: var(--slate); color: var(--frost); border-radius: 3px; font: 13.5px var(--type); white-space: nowrap; pointer-events: none; }
+  main { position: relative; min-width: 0; min-height: 0; }
+  #fail { padding: 24px; max-width: 46ch; }
+  @media (max-width: 860px) {
+    body { grid-template-columns: 1fr; grid-template-rows: auto auto; height: auto; }
+    main { grid-row: 1; }
+    #side { height: auto; }
+    #list { overflow: visible; }
+    #map { height: 44vh; }
+    #key { position: static; padding: 9px 20px; border-radius: 0; border-bottom: 1px solid var(--line); }
+    #key p { max-width: none; }
+    #key div { display: inline-block; margin-right: 12px; }
+  }
+</style>
+</head>
+<body>
+<section id="side" aria-label="Peaks">
+  <header>
+    <h1>Wind and snow on the Rockies' high peaks</h1>
+    <p id="when"></p>
+    <p id="old" hidden></p>
+    <div class="tools">
+      <fieldset class="seg" id="window" aria-label="Hours shown"></fieldset>
+      <input id="find" type="search" placeholder="Find a peak" aria-label="Find a peak">
+    </div>
+  </header>
+  <div id="list"><table><thead><tr id="head"></tr></thead><tbody id="rows"></tbody></table></div>
+  <footer>
+    <p><a id="official" target="_blank" rel="noopener">Read the official Avalanche Canada forecast</a></p>
+    <p id="small"></p>
+  </footer>
+</section>
+<main>
+  <div id="map" role="region" aria-label="Map of the peaks"></div>
+  <div id="key"></div>
+</main>
+
+<script id="data" type="application/json">__DATA__</script>
+<script src="https://unpkg.com/maplibre-gl@5.24.2/dist/maplibre-gl.js"
+        integrity="sha384-X6kbdejl82fAIaiA17OIV7LfhWyT6rQvwuUjE6h1+vcrMM+DMjVkzy6lgHDrNksF" crossorigin="anonymous"></script>
+<script>
+const D = JSON.parse(document.getElementById("data").textContent), $ = id => document.getElementById(id);
+const el = (tag, text, cls) => { const e = document.createElement(tag); if (text != null) e.textContent = text; if (cls) e.className = cls; return e; };
+const WINDOWS = ["Last 72 h", "Next 24 h", "24 to 48 h"], state = { w: 0, sort: "wind", down: true, find: "" };
+const BANDS = ["No hour", "Up to a quarter of the hours", "Up to half", "Up to three quarters", "More than that"];
+let map = null, tag = null;
+
+const win = p => p.windows[state.w];
+const share = p => { const w = win(p); return w && w.hours_used ? w.transport_hours / w.hours_used : null; };
+const colour = p => { const s = share(p); return s == null ? "#6d8493" : D.palette[s === 0 ? 0 : Math.min(4, Math.ceil(s * 4))]; };
+const COLUMNS = [
+  { id: "name", head: "Peak", value: p => p.name, up: true },
+  { id: "wind", head: `Hours above ${D.threshold_kmh} km/h`, value: share },
+  { id: "max", head: "Peak wind, km/h", value: p => win(p)?.max_wind_kmh },
+  { id: "snow", head: "Model snow, cm", value: p => win(p)?.snowfall_cm },
+  { id: "aspect", head: "Most exposed aspect", value: p => win(p)?.aspect?.share },
+];
+
+function rows() {
+  const c = COLUMNS.find(c => c.id === state.sort), q = state.find.trim().toLowerCase();
+  return D.peaks.filter(p => p.name.toLowerCase().includes(q)).sort((a, b) => {
+    const x = c.value(a), y = c.value(b);
+    if (x == null || y == null) return (x == null) - (y == null) || a.name.localeCompare(b.name); // peaks without data last
+    return (typeof x === "string" ? x.localeCompare(y) : x - y) * (state.down ? -1 : 1) || a.name.localeCompare(b.name);
+  });
+}
+
+function mark(id) {
+  document.querySelectorAll("#rows tr").forEach(r => r.classList.toggle("on", r.dataset.id === id));
+  if (!map) return;
+  if (tag) { tag.remove(); tag = null; }
+  const p = D.peaks.find(p => p.id === id);
+  if (p) tag = new maplibregl.Marker({ element: el("div", p.name, "tag"), anchor: "bottom", offset: [0, -10] }).setLngLat([p.lon, p.lat]).addTo(map);
+}
+
+function draw() {
+  $("head").replaceChildren(...COLUMNS.map(c => {
+    const th = el("th"), b = el("button", c.head);
+    if (state.sort === c.id) th.setAttribute("aria-sort", state.down ? "descending" : "ascending");
+    b.onclick = () => { state.down = state.sort === c.id ? !state.down : !c.up; state.sort = c.id; draw(); };
+    th.append(b); return th;
+  }));
+  const list = rows();
+  $("rows").replaceChildren(...list.map(p => {
+    const tr = el("tr"), first = el("td"), w = win(p), dot = el("span", null, "dot"), name = el(p.page ? "a" : "span", p.name);
+    tr.dataset.id = p.id; dot.style.background = colour(p);
+    if (p.page) name.href = p.page;
+    first.append(dot, name, el("small", (p.elev_m ? Math.round(p.elev_m) + " m" : "") + (p.page ? "" : " No map yet: " + p.why)));
+    const cell = (v, note) => { const td = el("td", v ?? "-"); if (note) td.append(el("small", note)); return td; };
+    tr.append(first, cell(w && w.hours_used ? w.transport_hours : null, w && w.hours_used ? `of ${w.hours_used}` + (w.near_ground_hours ? ", likely too low" : "") : "no weather"), cell(w?.max_wind_kmh), cell(w?.snowfall_cm),
+      cell(w?.aspect?.name ?? (w && !w.ranked ? "not ranked" : null), w?.aspect ? `${Math.round(w.aspect.share * 100)}%` : ""));
+    tr.onmouseenter = () => mark(p.id); tr.onmouseleave = () => mark(null);
+    return tr;
+  }));
+  if (!list.length) { const tr = el("tr"), td = el("td", `No peak is called "${state.find}".`); td.colSpan = COLUMNS.length; tr.append(td); $("rows").append(tr); }
+  if (map && map.getSource("peaks")) map.getSource("peaks").setData(points());
+}
+
+const points = () => ({ type: "FeatureCollection", features: D.peaks.map(p => ({ type: "Feature", properties: { id: p.id, colour: colour(p) }, geometry: { type: "Point", coordinates: [p.lon, p.lat] } })) });
+
+function drawMap() {
+  const dem = () => ({ type: "raster-dem", encoding: "terrarium", tileSize: 256, maxzoom: 13, tiles: ["https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png"],
+    attribution: '3D shape: <a href="https://github.com/tilezen/joerd/blob/master/docs/attribution.md">Terrain Tiles</a>' });
+  const lon = D.peaks.map(p => p.lon), lat = D.peaks.map(p => p.lat);
+  map = new maplibregl.Map({
+    container: "map", bounds: [[Math.min(...lon), Math.min(...lat)], [Math.max(...lon), Math.max(...lat)]], fitBoundsOptions: { padding: 50 }, minZoom: 5, maxZoom: 14, maxPitch: 70,
+    attributionControl: { compact: true, customAttribution: "Weather: Open-Meteo.com, GEM HRDPS (ECCC)" },
+    style: { version: 8,
+      sources: {
+        topo: { type: "raster", tileSize: 512, attribution: 'Topo sheet: Toporama, <a href="https://open.canada.ca/en/open-government-licence-canada">Natural Resources Canada, OGL-Canada 2.0</a>',
+          tiles: ["https://maps.geogratis.gc.ca/wms/toporama_en?SERVICE=WMS&VERSION=1.1.1&REQUEST=GetMap&LAYERS=WMS-Toporama&STYLES=&SRS=EPSG:3857&BBOX={bbox-epsg-3857}&WIDTH=512&HEIGHT=512&FORMAT=image/png"] },
+        shape: dem(), shade: dem(), peaks: { type: "geojson", data: points() } },
+      layers: [
+        { id: "ground", type: "background", paint: { "background-color": "#22323d" } },
+        { id: "topo", type: "raster", source: "topo" },
+        { id: "shade", type: "hillshade", source: "shade", paint: { "hillshade-exaggeration": 0.45, "hillshade-shadow-color": "#13212b", "hillshade-highlight-color": "#ffffff", "hillshade-accent-color": "#13212b" } },
+        { id: "peaks", type: "circle", source: "peaks", paint: { "circle-radius": ["interpolate", ["linear"], ["zoom"], 6, 6, 10, 10], "circle-color": ["get", "colour"], "circle-stroke-color": "#0f1f28", "circle-stroke-width": 2 } } ],
+      terrain: { source: "shape", exaggeration: 1 } },
+  });
+  map.addControl(new maplibregl.NavigationControl({ visualizePitch: true }), "top-right");
+  map.addControl(new maplibregl.ScaleControl({ unit: "metric" }), "bottom-left");
+  map.once("load", () => { const a = document.querySelector(".maplibregl-ctrl-attrib"); if (innerWidth <= 860 && a) { a.classList.remove("maplibregl-compact-show"); a.removeAttribute("open"); } });
+  map.on("mousemove", "peaks", e => { map.getCanvas().style.cursor = "pointer"; mark(e.features[0].properties.id); });
+  map.on("mouseleave", "peaks", () => { map.getCanvas().style.cursor = ""; mark(null); });
+  map.on("click", "peaks", e => { const p = D.peaks.find(p => p.id === e.features[0].properties.id); if (p.page) location.href = p.page; });
+}
+
+const ages = D.peaks.map(p => p.windows[0]?.data_age_h ?? p.windows[1]?.data_age_h).filter(a => a != null);
+$("when").textContent = "As of " + new Date(D.as_of).toLocaleString("en-CA", { timeZone: "UTC", dateStyle: "medium", timeStyle: "short", hour12: false }) + " UTC. " +
+  (ages.length ? `Newest weather model run used is ${Math.min(...ages)} h old at that time. ` : "") + "Pick a peak for its 3D topo map.";
+const hours = (Date.now() - Date.parse(D.as_of)) / 36e5;
+if (hours > 12) { $("old").hidden = false; $("old").textContent = `These pages were made ${Math.round(hours)} hours ago. Build the site again for current hours.`; }
+WINDOWS.forEach((n, i) => { const l = el("label"), r = Object.assign(el("input"), { type: "radio", name: "w", value: i, checked: !i }); l.append(r, el("span", i ? n + " (forecast)" : n)); $("window").append(l); });
+$("window").onchange = e => { state.w = +e.target.value; draw(); };
+$("find").oninput = e => { state.find = e.target.value; draw(); };
+$("official").href = D.avcan;
+$("small").textContent = `Exploratory research output: ${D.label}, not a hazard rating, not an official warning, not an observation. Wind is the model's wind at summit height, and snow is the model's. ` +
+  `"Most exposed aspect" has the largest share of its ground, the percentage shown, in the highest fifth of that peak's map. ` +
+  `"Likely too low": for some hours the model had no wind level above its own ground there. Method ${D.method}.`;
+$("key").append(el("p", `Hours with summit wind above ${D.threshold_kmh} km/h, enough to move snow`), ...BANDS.map((n, i) => { const d = el("div"), dot = el("span", null, "dot"); dot.style.background = D.palette[i]; d.append(dot, n); return d; }));
+draw();
+if (window.maplibregl) drawMap();
+else { $("key").hidden = true; const f = el("p", "The map did not load. Connect to the internet and reload the page. The list works without it."); f.id = "fail"; $("map").append(f); }
+</script>
+</body>
+</html>

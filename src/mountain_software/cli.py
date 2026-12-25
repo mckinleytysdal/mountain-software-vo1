@@ -410,6 +410,23 @@ def cmd_topo_export(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_site_build(args: argparse.Namespace) -> int:
+    from .viewer import site
+
+    db.connect(args.db).close()  # create or migrate once, before the threads open it
+    as_of = datetime.strptime(args.as_of, "%Y-%m-%dT%H").replace(tzinfo=UTC) if args.as_of else None
+    out = Path(args.out)
+    rows = site.build(args.db, out, as_of, peaks=args.peak, report=print)
+    if not rows:
+        print("no peaks in the database: run `mountain routes load` first", file=sys.stderr)
+        return 1
+    missing = [r for r in rows if not r["page"]]
+    for r in missing:
+        print(f"  {r['name']}: no map, {r['why']}")
+    print(f"{len(rows) - len(missing)} of {len(rows)} peaks have a map. Open {(out / 'index.html').resolve()}")
+    return 0
+
+
 def cmd_daily(args: argparse.Namespace) -> int:
     from .daily import default_steps, describe, run_daily
 
@@ -870,6 +887,14 @@ def build_parser() -> argparse.ArgumentParser:
     te.add_argument("--as-of", help="UTC hour YYYY-MM-DDTHH (default: now, or the newest stored weather)")
     te.add_argument("--out", help="file to write (default: data/processed/reports/<peak>-topo.html)")
     te.set_defaults(func=cmd_topo_export)
+
+    site = sub.add_parser("site", help="a small website: every peak on one page, and a topo map page for each").add_subparsers(
+        dest="action", required=True)
+    sb = site.add_parser("build", help="write the website (the maps need the internet)")
+    sb.add_argument("--as-of", help="UTC hour YYYY-MM-DDTHH (default: now, or the newest stored weather)")
+    sb.add_argument("--peak", action="append", help="only this peak; repeat for more")
+    sb.add_argument("--out", default="data/processed/site", help="folder to write (default: %(default)s)")
+    sb.set_defaults(func=cmd_site_build)
 
     daily = sub.add_parser("daily", help="run every collector once, each guarded (for a scheduler; nothing is scheduled)")
     daily.add_argument("--dry-run", action="store_true", help="print the steps without running them")

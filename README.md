@@ -71,6 +71,7 @@ uv run mountain weather cells        # model grid cell of each point
 uv run mountain weather backfill     # archive weather for the manifest windows
 uv run mountain terrain compute      # DEM terrain features and wind shelter
 uv run mountain topo export --peak athabasca   # 3D topo map with every terrain cell scored, as one HTML file
+uv run mountain site build           # website: all peaks on one page, a topo map page for each
 uv run mountain avcan forecasts      # Avalanche Canada forecasts and areas
 uv run mountain avcan min --since 2026-12-01   # field reports (wind fields only)
 uv run mountain stations collect     # ridge-top stations

@@ -42,6 +42,8 @@ MAX_REPORTS = 200
 NONE = 255  # "no value" in the 8-bit grids
 NONE16 = 65535
 CALM = 254  # scored, but the wind never passed the transport threshold there
+ASPECTS = ("N", "NE", "E", "SE", "S", "SW", "W", "NW")
+ENOUGH_CELLS = 50  # as in topo_map.html: fewer cells of one kind of slope say nothing
 FMT = "%Y-%m-%dT%H:%M:%SZ"
 
 # Eight aspect sectors (N first, clockwise). Cool hues only: nothing like the danger scale.
@@ -151,15 +153,30 @@ def windows(as_of: datetime) -> list[tuple[str, datetime, datetime]]:
             ("24 to 48 h", as_of + timedelta(hours=24), as_of + timedelta(hours=48))]
 
 
-def _window_info(name: str, w: sf.SurfaceWindow, scored: np.ndarray) -> dict:
+def top_aspect(aspect_true: np.ndarray, m1_rank: np.ndarray) -> dict | None:
+    """The aspect with the largest share of its ground in the highest fifth of M1, and that share."""
+    ok = np.isfinite(aspect_true) & np.isfinite(m1_rank)
+    if not ok.any():
+        return None
+    sector = np.round(aspect_true[ok] / 45).astype(int) % 8
+    n = np.bincount(sector, minlength=8)
+    # The same fifths as on the map: 0..250, rounded down.
+    top = np.bincount(sector, weights=_bytes01(m1_rank[ok]) >= 200, minlength=8)
+    share = np.where(n >= ENOUGH_CELLS, top / np.maximum(n, 1), -1.0)
+    best = int(share.argmax())
+    return {"name": ASPECTS[best], "share": round(float(share[best]), 3)} if share[best] > 0 else None
+
+
+def _window_info(name: str, w: sf.SurfaceWindow, scored: np.ndarray, aspect_true: np.ndarray) -> dict:
     return {"name": name, "forecast": w.is_forecast, "start": w.start.strftime(FMT), "end": w.end.strftime(FMT),
-            "hours": w.hours, "hours_used": w.hours_used, "transport_hours": w.transport_hours,
+            "hours": w.hours, "hours_used": w.hours_used, "transport_hours": w.transport_hours, "near_ground_hours": w.near_ground_hours,
             "max_wind_kmh": None if w.max_wind_kmh is None else round(w.max_wind_kmh),
             "snowfall_cm": None if w.snowfall_cm is None else round(w.snowfall_cm, 1),
             "data_age_h": None if w.data_age_hours is None else round(w.data_age_hours, 1),
             "no_weather": bool((scored & ~np.isfinite(w.m1_net)).any()),
             "calm_share": round(float((np.isfinite(w.m1_net) & ~w.moved).sum() / max(1, np.isfinite(w.m1_net).sum())), 2),
             "stitched_share": round(w.stitched_fraction, 3), "all_calm": not bool(w.moved.any()),
+            "aspect": top_aspect(aspect_true, w.m1_rank),
             "ranked": bool(np.isfinite(w.m1_rank).any())}
 
 
@@ -180,7 +197,7 @@ def build(conn: sqlite3.Connection, peak_id: str, as_of: datetime, params: ex.Ex
     info = []
     for i, (name, start, end) in enumerate(windows(as_of)):
         w = sf.score_window(conn, t, start, end, as_of, p)
-        info.append(_window_info(name, w, t.scored))
+        info.append(_window_info(name, w, t.scored, t.aspect_true))
         m1 = np.where(np.isfinite(w.m1_net) & ~w.moved, CALM, _bytes01(w.m1_rank)).astype("uint8")
         layers += [(f"m1_{i}", m1), (f"b0_{i}", _bytes01(w.b0))]
     blob, index, at = b"", {}, 0
@@ -207,8 +224,9 @@ def build(conn: sqlite3.Connection, peak_id: str, as_of: datetime, params: ex.Ex
     }
 
 
-def render(payload: dict) -> str:
-    """The page as one HTML string."""
+def render(payload: dict, home: str | None = None) -> str:
+    """The page as one HTML string. ``home`` is the link of its "All peaks" button, if it is part of a site."""
+    payload = {**payload, "home": home}
     # "<" never appears raw inside the data, so no stored title can close the script element.
     data = json.dumps(payload, separators=(",", ":"), ensure_ascii=True).replace("<", "\\u003c")
     return TEMPLATE.read_text(encoding="utf-8").replace("__DATA__", data)

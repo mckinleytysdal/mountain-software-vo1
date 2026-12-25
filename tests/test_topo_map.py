@@ -234,7 +234,7 @@ def test_missing_wind_is_no_weather_and_not_calm(hills):
     hills.execute("UPDATE forecast_snapshots SET wind_speed_700hpa_kmh = NULL WHERE cell_id = ?", (other,))
     w = sf.score_window(hills, t, AS_OF, AS_OF + timedelta(hours=24), AS_OF, LOW)
     assert np.isnan(w.m1_net[:, 71:]).all() and np.isfinite(w.m1_net[20:120, 20:71]).all() and w.hours_used == 24
-    assert tm._window_info("x", w, t.scored)["no_weather"]
+    assert tm._window_info("x", w, t.scored, t.aspect_true)["no_weather"]
 
 
 def test_stitched_snow_history_is_reported(hills):

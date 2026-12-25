@@ -18,9 +18,9 @@
   }
   * { box-sizing: border-box; }
   html, body { height: 100%; margin: 0; }
-  body { display: grid; grid-template-columns: 316px 1fr; background: var(--slate); color: var(--frost); font: 15px/1.45 var(--type); }
+  body { display: grid; grid-template-columns: 316px 1fr; grid-template-rows: minmax(0, 1fr) auto; background: var(--slate); color: var(--frost); font: 15px/1.45 var(--type); }
   #map { min-width: 0; height: 100%; background: #0f1a22; }
-  #panel { height: 100%; overflow-y: auto; padding: 18px 18px 14px; scrollbar-width: thin; scrollbar-color: var(--line) transparent; }
+  #panel { grid-row: 1 / -1; height: 100%; overflow-y: auto; padding: 18px 18px 14px; scrollbar-width: thin; scrollbar-color: var(--line) transparent; }
   h1 { margin: 0; font-size: 25px; line-height: 1.12; font-weight: 600; text-wrap: balance; }
   .where { margin: 3px 0 0; color: var(--mist); font-variant-numeric: tabular-nums; }
   fieldset { border: 0; margin: 18px 0 0; padding: 0; min-width: 0; }
@@ -55,6 +55,25 @@
   #read dt { color: var(--mist); }
   #read dd { margin: 0; font-variant-numeric: tabular-nums; }
   a { color: var(--ice); }
+  #home { display: inline-block; margin: 0 0 8px; }
+  #home[hidden], #charts[hidden] { display: none; }
+  #charts { grid-column: 2; min-width: 0; padding: 11px 16px 9px; border-left: 1px solid var(--line); }
+  #charts h2 { margin: 0; font-size: 16px; font-weight: 600; }
+  #charts .note { margin: 1px 0 6px; }
+  .plots { display: grid; grid-template-columns: 8fr 10fr 8fr; gap: 18px; }
+  .plots figure { margin: 0; min-width: 0; }
+  .plots figcaption { color: var(--mist); font-size: 14px; }
+  .plots svg { display: block; width: 100%; height: 118px; overflow: visible; }
+  .plots text { font: 12px var(--type); fill: var(--mist); }
+  .plots .hit { fill: transparent; }
+  .plots g:hover .bar { fill: #7cc0dd; }
+  #charts summary { cursor: pointer; color: var(--mist); font-size: 13.5px; margin-top: 4px; }
+  #charts details > div { max-height: 170px; overflow: auto; }
+  #charts table { border-collapse: collapse; font-size: 13.5px; font-variant-numeric: tabular-nums; }
+  #charts th, #charts td { text-align: right; padding: 1px 14px 1px 0; font-weight: 400; }
+  #charts th:first-child, #charts td:first-child { text-align: left; }
+  #tip { position: fixed; z-index: 5; pointer-events: none; padding: 6px 9px; background: #0f1a22; border: 1px solid var(--line); border-radius: 4px; font-size: 13.5px; }
+  #tip b { font-size: 15px; }
   .foot { margin-top: 16px; padding-top: 12px; border-top: 1px solid var(--line); }
   .foot p { margin: 0 0 6px; }
   .summit { color: #fff; font: 600 14px var(--type); text-shadow: 0 0 3px #0f1a22, 0 0 3px #0f1a22, 0 0 6px #0f1a22; white-space: nowrap; pointer-events: none; }
@@ -70,11 +89,14 @@
     body { grid-template-columns: 1fr; grid-template-rows: 56% 44%; }
     #map { grid-row: 1; }
     #panel { grid-row: 2; }
+    #charts { grid-column: auto; margin-top: 18px; padding: 0; border: 0; }  /* moved into the panel by the script */
+    .plots { grid-template-columns: 1fr; gap: 10px; }
   }
 </style>
 </head>
 <body>
 <section id="panel" aria-label="Map controls">
+  <a id="home" hidden>All peaks</a>
   <h1 id="name"></h1>
   <p class="where" id="where"></p>
 
@@ -121,6 +143,13 @@
   </div>
 </section>
 <div id="map" role="region" aria-label="Topographic map"></div>
+<section id="charts" aria-label="Scores against the terrain" hidden>
+  <h2 id="charthead"></h2>
+  <p class="note" id="chartnote"></p>
+  <div class="plots" id="plots"></div>
+  <details><summary>Show the numbers</summary><div id="charttable"></div></details>
+</section>
+<div id="tip" hidden></div>
 <div id="fail"></div>
 
 <script id="data" type="application/json">__DATA__</script>
@@ -216,6 +245,7 @@ function describe() {
     else {
       facts.append("Summit wind passed ", el("b", D.threshold_kmh + " km/h"), " in ", el("b", w.transport_hours), " of ", el("b", w.hours_used), " hours",
         w.max_wind_kmh == null ? "" : `, peak ${w.max_wind_kmh} km/h`, w.snowfall_cm == null ? "." : `, with ${w.snowfall_cm} cm of model snow.`);
+      if (w.near_ground_hours) facts.append(` In ${w.near_ground_hours} of them the model only had wind near its own, lower ground, so the summit wind is probably too low.`);
       if (w.hours_used < w.hours) facts.append(` Only ${w.hours_used} of ${w.hours} hours have usable wind on the whole map; only those are scored.`);
       if (!w.ranked) facts.append(w.all_calm ? ` Wind stayed under ${D.threshold_kmh} km/h everywhere on this map, so nothing is ranked.` : " Every cell scores the same, so nothing is ranked.");
       if (w.no_weather) facts.append(" Part of the map has no weather and is left uncoloured.");
@@ -262,9 +292,77 @@ function readout() {
   box.append(dl);
 }
 
+// ---- the scores plotted against aspect, elevation and slope
+const ELEV_BAND = 200, ENOUGH = 50; // cells: 50 of 30 m are about 4.5 hectares
+let bands = null;
+function terrainBands() {
+  const elev = G.elev.filter((z, i) => z !== -9999 && G.sx[i] !== -128);
+  const low = Math.floor(elev.reduce((a, b) => Math.min(a, b), 9999) / ELEV_BAND), high = Math.floor(elev.reduce((a, b) => Math.max(a, b), -9999) / ELEV_BAND);
+  const steps = D.style.slope_steps;
+  return [
+    { title: "By aspect", unit: "aspect", ticks: ["N", "NE", "E", "SE", "S", "SW", "W", "NW"], room: 18,
+      names: ["North", "Northeast", "East", "Southeast", "South", "Southwest", "West", "Northwest"],
+      of: i => G.aspect[i] === NONE16 ? -1 : Math.round(G.aspect[i] / 4500) % 8 },
+    { title: "By elevation, m", unit: "elevation", room: 38,
+      ticks: Array.from({ length: high - low + 1 }, (_, k) => String((low + k) * ELEV_BAND)),
+      names: Array.from({ length: high - low + 1 }, (_, k) => `${(low + k) * ELEV_BAND} to ${(low + k + 1) * ELEV_BAND} m`),
+      of: i => Math.floor(G.elev[i] / ELEV_BAND) - low },
+    { title: "By slope angle, degrees", unit: "slope", room: 18, ticks: steps.map((s, k) => k + 1 < steps.length ? String(s) : s + "+"),
+      names: steps.map((s, k) => k + 1 < steps.length ? `${s} to ${steps[k + 1]}°` : `${s}° and steeper`),
+      of: i => { if (G.slope[i] === NONE16) return -1; let k = steps.length - 1; while (k && G.slope[i] < steps[k] * 100) k--; return k; } },
+  ];
+}
+function shares(m1) {
+  bands = bands || terrainBands();
+  return bands.map(b => {
+    b.index = b.index || Int8Array.from({ length: N }, (_, i) => b.of(i));
+    const n = new Uint32Array(b.names.length), top = new Uint32Array(b.names.length);
+    for (let i = 0; i < N; i++) if (m1[i] < CALM && b.index[i] >= 0) { n[b.index[i]]++; if (m1[i] >= 200) top[b.index[i]]++; }
+    return b.names.map((name, k) => ({ name, n: n[k], share: n[k] >= ENOUGH ? top[k] / n[k] * 100 : null }));
+  });
+}
+function charts() {
+  const s = scores(), isDial = state.when === "dial", ranked = isDial || D.windows[state.when].ranked;
+  const show = ranked && (state.layer === "m1" || state.layer === "compare"); // as for clicks: no score without its wind and data age
+  $("charts").hidden = !show;
+  if (!show) return;
+  $("charthead").textContent = isDial ? `How much of each kind of slope is in the most sheltered fifth, wind from ${compass(state.wind)}`
+    : `How much of each kind of slope is in the highest fifth of M1, ${D.windows[state.when].name.toLowerCase()}${D.windows[state.when].forecast ? " (forecast)" : ""}`;
+  $("chartnote").textContent = "Dashed line: 20%, what every bar would show if that feature made no difference.";
+  const data = shares(s.m1), max = Math.min(100, Math.max(40, Math.ceil(Math.max(...data.flat().map(d => d.share || 0)) / 20) * 20));
+  const ns = "http://www.w3.org/2000/svg", plots = $("plots");
+  if (!plots.children.length) bands.forEach(b => { const f = el("figure"); f.append(el("figcaption", b.title), document.createElementNS(ns, "svg")); plots.append(f); });
+  data.forEach((rows, j) => {
+    const svg = plots.children[j].querySelector("svg"), w = svg.clientWidth || 200, h = 118, left = 32, bottom = 18, y = v => 6 + (h - bottom - 6) * (1 - v / max);
+    svg.replaceChildren(); svg.setAttribute("viewBox", `0 0 ${w} ${h}`);
+    svg.setAttribute("role", "img"); svg.setAttribute("aria-label", bands[j].title + ". The numbers are in the table below.");
+    const add = (to, tag, attrs, text) => { const e = document.createElementNS(ns, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); if (text != null) e.textContent = text; to.append(e); return e; };
+    [0, max / 2, max].forEach(v => {
+      add(svg, "line", { x1: left, x2: w, y1: y(v), y2: y(v), stroke: "#3d5361" });
+      add(svg, "text", { x: left - 6, y: y(v) + 4, "text-anchor": "end" }, v + "%");
+    });
+    const slot = (w - left) / rows.length, bar = Math.min(24, slot - 2), every = Math.ceil(bands[j].room / slot); // room: pixels one label needs
+    rows.forEach((d, k) => {
+      const g = add(svg, "g", {}), x = left + slot * k + (slot - bar) / 2, top = y(d.share || 0), r = Math.min(4, bar / 2, y(0) - top);
+      if (d.share) add(g, "path", { class: "bar", fill: "#4a8fc4", d: `M${x} ${y(0)}V${top + r}q0 ${-r} ${r} ${-r}h${bar - 2 * r}q${r} 0 ${r} ${r}V${y(0)}Z` });
+      if (k % every === 0) add(g, "text", { x: left + slot * (k + 0.5), y: h - 4, "text-anchor": "middle" }, bands[j].ticks[k]);
+      const hit = add(g, "rect", { class: "hit", x: left + slot * k, y: 0, width: slot, height: h });
+      hit.addEventListener("pointermove", e => {
+        const tip = $("tip"); tip.replaceChildren(el("b", d.share == null ? "Too little ground" : Math.round(d.share) + "%"), ` ${d.name}, ${d.n.toLocaleString("en-CA")} cells`);
+        tip.hidden = false; tip.style.left = Math.min(e.clientX + 12, innerWidth - tip.offsetWidth - 8) + "px"; tip.style.top = e.clientY - tip.offsetHeight - 10 + "px";
+      });
+      hit.addEventListener("pointerleave", () => { $("tip").hidden = true; });
+    });
+    add(svg, "line", { x1: left, x2: w, y1: y(20), y2: y(20), stroke: "#a9bcc7", "stroke-width": 1.5, "stroke-dasharray": "6 4", "pointer-events": "none" });
+  });
+  const table = el("table"), head = el("tr"); ["Ground", "In the highest fifth", "Cells ranked"].forEach(t => head.append(el("th", t))); table.append(head);
+  data.flat().forEach(d => { const tr = el("tr"); tr.append(el("td", d.name), el("td", d.share == null ? "too little ground" : Math.round(d.share) + "%"), el("td", d.n.toLocaleString("en-CA"))); table.append(tr); });
+  $("charttable").replaceChildren(table);
+}
+
 function refresh() {
   if (state.when === "dial" && (!dial || dial.deg !== state.wind)) dial = rankWind(state.wind);
-  describe(); readout();
+  describe(); readout(); charts();
   if (map && map.getSource("score")) map.getSource("score").updateImage({ url: paint() });
 }
 
@@ -364,6 +462,8 @@ function setBase() {
 (async () => {
   $("name").textContent = D.peak.name;
   $("where").textContent = `${D.peak.elev_m ? Math.round(D.peak.elev_m) + " m, " : ""}as of ${day(D.as_of)}`;
+  if (D.home) { $("home").href = D.home; $("home").hidden = false; }
+  if (innerWidth <= 720) $("panel").insertBefore($("charts"), $("read"));
   $("official").href = D.avcan;
   $("small").textContent = `Exploratory research output: ${D.label}, not a hazard rating, not an official warning, not an observation. ` +
     `${D.reports.length} dated reports within ${D.nearby_km} km. Wind effect in blue. Method ${D.method}.`;
@@ -392,6 +492,7 @@ function setBase() {
   $("three").addEventListener("change", e => { map.setTerrain(e.target.checked ? { source: "shape", exaggeration: 1 } : null); map.easeTo({ pitch: e.target.checked ? 58 : 0, bearing: e.target.checked ? -20 : 0 }); });
   const toggle = id => $(id).addEventListener("change", e => map.setLayoutProperty(id, "visibility", e.target.checked ? "visible" : "none"));
   toggle("lines"); toggle("reports");
+  addEventListener("resize", charts);
 })();
 </script>
 </body>

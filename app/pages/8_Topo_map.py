@@ -43,7 +43,7 @@ def topo_page() -> None:
     except ValueError as exc:
         st.warning(f"Cannot draw this map yet: {exc}")
         return
-    st.iframe(html, height=820)
+    st.iframe(html, height=960)
     st.download_button("Download this map as one HTML file", html, file_name=f"{peak}-topo-{as_of:%Y%m%dT%H}Z.html", mime="text/html")
 
 

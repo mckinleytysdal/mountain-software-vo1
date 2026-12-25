@@ -1033,3 +1033,13 @@ Last winter had been collected when the project had 3 regions, so it was collect
 Stored now: 1,568 reports from four winters and 1,436 label candidates, 233 of them within reach of a
 peak or route point (165 candidates before). A caution for scoring: people report loaded slopes
 far more often than scoured ones, and they report from where they ski.
+
+**D90. Always-on collection runs as one service on the desktop (design, 2026-12-24).** Full design:
+`docs/always-on.md`. McKinley chose: start with Windows, once it is built and tested; the order of the
+big additions (full weather grid, satellite, reports) he decides later. Chosen without asking: one
+Python process with a job table instead of many Windows tasks, because per-website spacing, storm
+rhythm and catch-up need one place that knows what ran; SQLite in WAL mode instead of a database
+server; grids in GeoTIFF files, not database rows (712,416 rows for one winter at 164 cells took about
+240 MB; the full grid has 46,740 cells). Data stays on C: with a 40 GB limit, since keeping the first 6 h
+of every run and 48 h for 30 days needs about 14 GB in the first year. The installed 1 TB Kingston
+drive has one Linux partition of its full size, so it is left alone.

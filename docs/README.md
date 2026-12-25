@@ -17,6 +17,7 @@ Start with [`../SPEC.md`](../SPEC.md) (what v1 is) and [`../CLAUDE.md`](../CLAUD
 | [`stations.md`](stations.md) | model wind against ridge-top stations |
 | [`literature.md`](literature.md) | parameter sources |
 | [`avalanche-canada-api.md`](avalanche-canada-api.md) | Avalanche Canada endpoints and terms |
+| [`always-on.md`](always-on.md) | design of the always-on service (not built yet) |
 | [`minipc-setup.md`](minipc-setup.md) | running the collector on a schedule |
 | [`spec/prototype-0.md`](spec/prototype-0.md) | archived Prototype 0 spec (route facts) |
 | [`kickoff-prompt.md`](kickoff-prompt.md) | how to start v1 in Claude Code or Codex |

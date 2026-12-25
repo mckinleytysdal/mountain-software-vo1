@@ -70,6 +70,12 @@ search, manual capture, time-decay hypotheses, Windy-inspired views. Briefs are 
 | P6-08 | Topo map with every terrain cell scored (3D, past and forecast hours, wind compass) | L | P6-07b | done | [brief](phase-6/P6-08-topo-map.md) |
 | P6-09 | Basic website: all peaks, topo map pages, scores plotted against terrain | M | P6-08 | done | [brief](phase-6/P6-09-frontend.md) |
 | P6-10 | MIN reports from the current endpoint (data schema 3) | S | P2-02 | done | [brief](phase-6/P6-10-min-v3.md) |
+| P6-11 | Always-on service: job table, scheduler, quiet-source alarm ([design](../docs/always-on.md)) | L | P6-10 | todo | [brief](phase-6/P6-11-service.md) |
+| P6-12 | Start with Windows (approved 2026-12-24 for after the test run) | S | P6-11 | todo | [brief](phase-6/P6-12-autostart.md) |
+| P6-13 | Score and rebuild the website on each new weather run | M | P6-11 | todo | [brief](phase-6/P6-13-publish.md) |
+| P6-14 | Full Rockies HRDPS grid from ECCC (option A) | L | P6-11 | blocked: McKinley picks the order of P6-14 to P6-16 | - |
+| P6-15 | Snow and bare ground from Sentinel-2 (option B) | L | P6-11 | blocked: as P6-14 | - |
+| P6-16 | More report websites and the local model on a schedule (option C) | M | P6-11 | blocked: as P6-14 | - |
 | P6-06 | Time-decay hypotheses (pluggable decay, compared against labels) | M | P6-03 | blocked: needs at least 10 reviewed labels (see Needs McKinley); D76 deferred the decay rule until it can be tested | - |
 
 ## Needs McKinley (blocking or soon)
@@ -78,7 +84,8 @@ search, manual capture, time-decay hypotheses, Windy-inspired views. Briefs are 
 - P5-05: summit points for the 6 unplaced 11,000ers (Crown Peak, West Twin, Bryce Centre, Goodsir Centre and
   North Tower, Stutfield NE2), and a look at the 15 flagged points in `data/peaks/11000ers.toml`.
 - P1-02: which extra peaks (up to 2 per region). Feature built; adding a peak is a manifest entry (see `docs/needs-from-mckinley.md` item 7).
-- P1-04: turn the daily schedule on now (Windows) or wait for the Mini PC.
+- P1-04: answered 2026-12-24: on this Windows PC, starting at log-in, once P6-11 is tested (P6-12, D90).
+- P6-14 to P6-16: which comes first (benefits and drawbacks in `docs/always-on.md`).
 - P3-01: own observation files are kept local (default, D62); say if they should be public.
 - Labels: review MIN candidates in the app (page Review labels; 37 candidates from 21 reports are within 2 km of a scored point) and enter field observations with `wind_effect`; the scoring harness needs at least 10 reviewed labels.
 

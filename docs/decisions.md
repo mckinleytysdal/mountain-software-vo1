@@ -1040,6 +1040,6 @@ big additions (full weather grid, satellite, reports) he decides later. Chosen w
 Python process with a job table instead of many Windows tasks, because per-website spacing, storm
 rhythm and catch-up need one place that knows what ran; SQLite in WAL mode instead of a database
 server; grids in GeoTIFF files, not database rows (712,416 rows for one winter at 164 cells took about
-240 MB; the full grid has 46,740 cells). Data stays on C: with a 40 GB limit, since keeping the first 6 h
-of every run and 48 h for 30 days needs about 14 GB in the first year. The installed 1 TB Kingston
-drive has one Linux partition of its full size, so it is left alone.
+240 MB; the full grid has 46,740 cells). Data goes on D:, the 1 TB Kingston. McKinley
+chose that drive and had its old Linux partition erased on 2026-12-25; it is now empty NTFS. Every hour
+of every run is kept (65 GB a year measured), and the nightly backup goes to C:, a different drive.

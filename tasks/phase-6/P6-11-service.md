@@ -13,7 +13,8 @@ restarts, and reports a source that has gone quiet.
 2. `service/schedule.py`: what is due, storm rhythm, back-off, one catch-up run. Pure functions, a clock passed in.
 3. `service/run.py`: the loop. One queue per website; heavy jobs through `studio_batch`.
 4. The least each source should bring, shown on the Data health page and in `mountain status`.
-5. `mountain service run | status | stop`. One instance at a time. Log file with rotation. Nightly backup.
+5. Data folder as one setting; move the current data to D: by copy, check, then switch.
+6. `mountain service run | status | stop`. One instance at a time. Log file with rotation. Nightly backup.
 
 ## Acceptance criteria
 

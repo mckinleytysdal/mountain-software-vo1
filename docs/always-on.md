@@ -62,14 +62,13 @@ Measured on 2026-12-24 for one HRDPS hour, 34 fields on 7 levels, cut to the Roc
 
 | Kept | Size |
 |---|---|
-| Full 48 h of every run, last 30 days | 5.4 GB, steady |
-| First 6 h of every run, for good | 8.1 GB a year |
-| Every hour of every run, for good (not chosen) | 65 GB a year |
+| Every hour of every run, for good | 65 GB a year |
 | Sentinel-2 cut to 52 peaks (estimate) | about 15 GB a year |
 
-The data folder is one setting. It stays on C: (71 GB free) with a 40 GB limit; at the limit the
-service stops storing new grids and says so, and never deletes reports. The 1 TB Kingston in the PC
-holds a Linux partition that Windows cannot read, so it is not used unless McKinley clears it.
+The data folder is one setting. It goes on D:, the 1 TB Kingston (931 GB free, formatted
+2026-12-25), so nothing needs thinning for years. The service stops storing new grids and says so when
+D: has under 50 GB free, and never deletes reports. If D: is missing it stops with an error
+instead of starting an empty database. The nightly backup goes to C:, the other drive.
 
 ## What the PC's power is for
 

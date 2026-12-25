@@ -142,19 +142,6 @@ def _sx_at(t: PeakTerrain, wind_from: np.ndarray, rows: np.ndarray, cols: np.nda
     return a + (b - a) * f
 
 
-def _usable(w: ex.HourlyWeather, z_cell: float | None, wind_level: str) -> bool:
-    """Whether this hour has the wind values the chosen level needs."""
-    if wind_level != "blend":
-        return w.wind_speed_kmh is not None and w.wind_from_deg is not None
-    return (z_cell is not None and w.z_700_m is not None and w.z_700_m > z_cell
-            and None not in (w.speed_10m, w.from_10m, w.speed_700, w.from_700))
-
-
-def _shared(sets) -> set[datetime]:
-    sets = list(sets)
-    return set.intersection(*sets) if sets else set()
-
-
 def score_window(conn: sqlite3.Connection, t: PeakTerrain, start: datetime, end: datetime, as_of: datetime,
                  params: ex.ExposureParams | None = None, allow_stitched: bool = True) -> SurfaceWindow:
     """B0 and M1 for the hours after ``start`` up to ``end``, using only runs published by ``as_of``."""
@@ -167,21 +154,17 @@ def score_window(conn: sqlite3.Connection, t: PeakTerrain, start: datetime, end:
     max_wind = snow_total = None
     summit = tuple(int(round(v)) for v in t.grid.rowcol(*(q[0] for q in demmod.project_points(
         [t.summit_lon], [t.summit_lat], t.grid.crs))))
-    weather = {}
-    for cell_id in np.unique(t.cell[t.scored]):
-        z_cell = conn.execute("SELECT model_elev_m FROM weather_cells WHERE cell_id = ?", (int(cell_id),)).fetchone()[0]
-        get = lambda a, b: ex.best_available_weather(conn, int(cell_id), a, b, as_of, allow_stitched,  # noqa: E731
-                                                     p.publication_lag_hours, p.wind_level)
-        wx = [w for w in get(start, end) if _usable(w, z_cell, p.wind_level)]
-        if wx:  # a cell with no usable wind stays unscored and does not hold back the others
-            weather[cell_id] = z_cell, wx, get(start - timedelta(hours=p.fresh_snow_hours), end)
-    shared = _shared({w.valid_time for w in wx} for _, wx, _ in weather.values())
-    shared_snow = _shared({w.valid_time for w in snow if w.snowfall_cm is not None} for _, _, snow in weather.values())
-    read = [w for _, _, both in weather.values() for w in both]
-    for cell_id, (z_cell, wx, both) in weather.items():
+    cells = [int(c) for c in np.unique(t.cell[t.scored])]
+    z_cells = {c: conn.execute("SELECT model_elev_m FROM weather_cells WHERE cell_id = ?", (c,)).fetchone()[0] for c in cells}
+    history_start = start - timedelta(hours=p.fresh_snow_hours)
+    stored = {c: ex.best_available_weather(conn, c, history_start, end, as_of, allow_stitched, p.publication_lag_hours,
+                                           p.wind_level) for c in cells}
+    read = [w for ws in stored.values() for w in ws]
+    for cell_id, both in ex.equal_hours(stored, z_cells, start, p.wind_level).items():
+        z_cell = z_cells[cell_id]
         rows, cols = np.nonzero((t.cell == cell_id) & t.scored)
-        wx = [w for w in wx if w.valid_time in shared]
-        snowfall = [(w.valid_time, w.snowfall_cm) for w in both if w.valid_time in shared_snow]
+        wx = [w for w in both if w.valid_time > start and ex.has_wind(w, z_cell, p.wind_level)]
+        snowfall = [(w.valid_time, w.snowfall_cm) for w in both if w.snowfall_cm is not None]
         z, aspect = t.grid.z[rows, cols], t.aspect_true[rows, cols]
         total, lee, counted = np.zeros(z.size), np.zeros(z.size), np.zeros(z.size)
         any_transport = np.zeros(z.size, dtype=bool)
@@ -194,7 +177,8 @@ def score_window(conn: sqlite3.Connection, t: PeakTerrain, start: datetime, end:
             if w.issue_time and (newest is None or w.issue_time > newest):
                 newest = w.issue_time
             if p.wind_level == "blend":
-                k = np.clip((z - z_cell) / (w.z_700_m - z_cell), 0.0, 1.0)
+                # As ex.blend_weight: only the 10 m wind when the 700 hPa level lies below the model ground.
+                k = np.clip((z - z_cell) / (w.z_700_m - z_cell), 0.0, 1.0) if w.z_700_m > z_cell else np.zeros(z.size)
                 (u1, v1), (u7, v7) = ex._uv(w.speed_10m, w.from_10m), ex._uv(w.speed_700, w.from_700)
                 u, v = u1 + k * (u7 - u1), v1 + k * (v7 - v1)
                 speed, wind_from = np.hypot(u, v), np.degrees(np.arctan2(-u, -v)) % 360.0

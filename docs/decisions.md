@@ -985,3 +985,22 @@ is fixed too, and no stored value changes because none of the 104 stored DEM fil
 from December 2025 to February 2026, for which no weather is stored yet. Scoring labels on terrain
 cells would close the distance gap of D69, once they are reviewed and that weather is backfilled.
 It changes what a label's rank is measured against, so it waits for McKinley's choice.
+
+**D87. M1 v7: 10 m wind when 700 hPa is below the model ground, and equal hours for every point
+(2026-12-24).** Two faults, found when the topo maps of Kitchener and Snow Dome kept only 26 of 72
+hours. (1) In low pressure the 700 hPa level sank to about 2,840 m, below the model ground of two
+high cells (2,900 and 2,918 m), and `blend_weight` dropped those hours: about 0.9% of all stored
+cell-hours, and the ones with low pressure. They now use the 10 m wind. That makes no jump: over
+the stored hours of cells above 2,500 m, the median ratio of 700 hPa to 10 m speed is 1.00 with
+the level below ground and 1.00 to 1.01 when it is up to 50 m above, with 1 degree between the
+directions. (2) M1 is a sum over hours, so points in a cell with more usable hours ranked
+differently for that alone. The stored rankings now blank any hour that not every cell of the
+target has (`equal_hours`, shared with the topo map); a point without any usable hour gets no
+score instead of zero. Version `m1-sx-transport-v7`. Scores stored with v6 (18, 19 and 25
+December) were rescored: Snow Dome changed most (rank correlation with v6 of 0.60 and 0.91),
+Kitchener little (0.99), no other target moved by more than 0.04. The October and November runs
+keep v5, as their reports say. No station cell is affected, so docs/stations.md stands.
+*Limit.* Snow Dome's summit is about 550 m above its model ground, and with 700 hPa at or below
+that ground the model offers only near-surface wind there. Its summit wind is probably too low
+(0 of 72 hours above 25 km/h on 25 December, against 33 at Kitchener). A higher pressure level
+would be needed.

@@ -108,6 +108,8 @@ McKinley's direction, 2026-12-17 (needs a short grill before any of it is design
 - **Very clear charts.** Applies to every P4 and P5 chart: plain titles, units, data age,
   no danger-scale colours.
 - **Topo map.** Built as P6-08 (D86).
+- **Wind above 700 hPa.** The highest summits stand above that level, and in low pressure it sinks below the
+  model ground at Snow Dome. Adding 600 hPa wind would give the blend a level above every summit (D87).
 - **Reasoning page for the average onlooker.** A plain-language "how we got this" page per
   peak and time: each step, the evidence behind it, data age, uncertainty, and links to the
   data sources, the code (GitHub) and the decision log. Extends P4-02 (brief, each sentence

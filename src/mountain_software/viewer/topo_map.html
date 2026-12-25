@@ -216,7 +216,7 @@ function describe() {
     else {
       facts.append("Summit wind passed ", el("b", D.threshold_kmh + " km/h"), " in ", el("b", w.transport_hours), " of ", el("b", w.hours_used), " hours",
         w.max_wind_kmh == null ? "" : `, peak ${w.max_wind_kmh} km/h`, w.snowfall_cm == null ? "." : `, with ${w.snowfall_cm} cm of model snow.`);
-      if (w.hours_used < w.hours) facts.append(` Only ${w.hours_used} of ${w.hours} hours have weather on the whole map; only those are scored.`);
+      if (w.hours_used < w.hours) facts.append(` Only ${w.hours_used} of ${w.hours} hours have usable wind on the whole map; only those are scored.`);
       if (!w.ranked) facts.append(w.all_calm ? ` Wind stayed under ${D.threshold_kmh} km/h everywhere on this map, so nothing is ranked.` : " Every cell scores the same, so nothing is ranked.");
       if (w.no_weather) facts.append(" Part of the map has no weather and is left uncoloured.");
       facts.append(w.data_age_h == null ? " Data age unknown." : ` Newest model run used: ${w.data_age_h} h old.`);

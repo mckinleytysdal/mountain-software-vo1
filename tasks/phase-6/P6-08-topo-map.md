@@ -27,7 +27,7 @@ stand-alone frontend: the same page works inside Streamlit and as one HTML file.
 - [x] A forecast window uses only runs published by the as-of time.
 - [x] Overlay is placed within half a cell of its true position; colours pass the danger-scale check.
 - [x] Each window shows data age, hours covered, how many hours had transport wind, and the official forecast link.
-- [ ] `uv run pytest -q` passes; `tests/test_wording.py` passes.
+- [x] `uv run pytest -q` passes; `tests/test_wording.py` passes.
 - [x] Decisions recorded in `docs/decisions.md`; `docs/architecture.md` updated.
 
 ## Verify

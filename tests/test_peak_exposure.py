@@ -117,3 +117,20 @@ def test_cli_exposure_run_peak_and_all(grid, tmp_path, capsys, monkeypatch):
     assert "cone_peak summit grid" in capsys.readouterr().out
     assert cli.main(["--db", db, "exposure", "all", "--as-of", "2026-10-16T06:00"]) == 0
     assert "cone_peak (summit grid)" in capsys.readouterr().out
+
+
+def test_points_with_more_stored_hours_do_not_outrank_the_others(grid):
+    """Give half the grid a second cell with the same weather, then drop some of its hours (D87)."""
+    old = grid.execute("SELECT cell_id FROM peak_point_cells WHERE peak_id = 'cone_peak' AND point_id = 0").fetchone()[0]
+    grid.execute("UPDATE peak_point_cells SET cell_id = ? WHERE peak_id = 'cone_peak'", (old,))
+    for table, swap in (("weather_cells", {"cell_id": "999", "grid_lat": "grid_lat + 1"}), ("forecast_snapshots", {"cell_id": "999"})):
+        cols = [r[1] for r in grid.execute(f"PRAGMA table_info({table})") if r[1] == "cell_id" or not r[5]]
+        grid.execute(f"INSERT INTO {table} ({', '.join(cols)}) SELECT {', '.join(swap.get(c, c) for c in cols)} "
+                     f"FROM {table} WHERE cell_id = ?", (old,))
+    grid.execute("UPDATE peak_point_cells SET cell_id = 999 WHERE peak_id = 'cone_peak' AND point_id % 2")
+    grid.execute("DELETE FROM forecast_snapshots WHERE cell_id = 999 AND valid_time_utc > '2026-10-16T00:00:00Z'")
+    short = ex.peak_exposure(grid, "cone_peak", AS_OF, LOW)
+    assert len({p.hours_used for p in short.points}) == 1
+    grid.execute("DELETE FROM forecast_snapshots WHERE cell_id = ? AND valid_time_utc > '2026-10-16T00:00:00Z'", (old,))
+    same = ex.peak_exposure(grid, "cone_peak", AS_OF, LOW)
+    assert [p.m1_net for p in short.points] == pytest.approx([p.m1_net for p in same.points])

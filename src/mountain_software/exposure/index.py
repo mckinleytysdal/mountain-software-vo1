@@ -32,7 +32,9 @@ import numpy as np
 from ..geo import angular_difference_deg
 
 B0_VERSION = "b0-aspect-v1"
-M1_VERSION = "m1-sx-transport-v6"  # v6: lead-0 snowfall gap filled from the previous published run (D75)
+# v6: lead-0 snowfall gap filled from the previous published run (D75). v7: 10 m wind when 700 hPa lies below
+# the model ground, and every point of a target is scored over the same hours (D87).
+M1_VERSION = "m1-sx-transport-v7"
 
 
 @dataclass(frozen=True)
@@ -104,9 +106,16 @@ def _uv(speed: float, wind_from: float) -> tuple[float, float]:
 
 
 def blend_weight(z_point: float | None, z_cell: float | None, z_700: float | None) -> float | None:
-    """0 at the model surface, 1 at the 700 hPa height, linear in between."""
-    if z_point is None or z_cell is None or z_700 is None or z_700 <= z_cell:
+    """0 at the model surface, 1 at the 700 hPa height, linear in between.
+
+    In low pressure the 700 hPa level can sink below the model ground of a high cell. No air is
+    there, so only the 10 m wind counts (0). This makes no jump: once the level is within 50 m of
+    the ground, the two model winds are practically equal (D87).
+    """
+    if z_point is None or z_cell is None or z_700 is None:
         return None
+    if z_700 <= z_cell:
+        return 0.0
     return min(1.0, max(0.0, (z_point - z_cell) / (z_700 - z_cell)))
 
 
@@ -132,6 +141,37 @@ def blend_for_height(weather: list[HourlyWeather], z_point: float | None, z_cell
         speed = math.hypot(u, v)
         wind_from = math.degrees(math.atan2(-u, -v)) % 360.0 if speed > 0 else None
         out.append(HourlyWeather(w.valid_time, speed, wind_from, w.snowfall_cm, w.product, w.issue_time))
+    return out
+
+
+def has_wind(w: HourlyWeather, z_cell: float | None, wind_level: str) -> bool:
+    """Whether this hour has the wind values the chosen level needs."""
+    if wind_level != "blend":
+        return w.wind_speed_kmh is not None and w.wind_from_deg is not None
+    return None not in (z_cell, w.z_700_m, w.speed_10m, w.from_10m, w.speed_700, w.from_700)
+
+
+def equal_hours(weather: dict[int, list[HourlyWeather]], z_cells: dict[int, float | None], start: datetime,
+                wind_level: str) -> dict[int, list[HourlyWeather]]:
+    """The same weather with every value blanked that not all cells have (D87).
+
+    M1 is a sum over hours, so a cell with more usable hours would outrank its neighbours for that
+    alone. Wind is compared after ``start`` (the scored hours), snowfall over the whole list, which
+    includes the fresh-snow history. A cell without any usable wind does not hold back the others:
+    it ends up with no scored hour itself.
+    """
+    wind = {c: {w.valid_time for w in ws if w.valid_time > start and has_wind(w, z_cells[c], wind_level)}
+            for c, ws in weather.items()}
+    used = [c for c in weather if wind[c]]
+    if not used:
+        return {c: [] for c in weather}
+    hours = set.intersection(*(wind[c] for c in used))
+    snow = set.intersection(*({w.valid_time for w in weather[c] if w.snowfall_cm is not None} for c in used))
+    out = {}
+    for c, ws in weather.items():
+        out[c] = [replace(w, snowfall_cm=w.snowfall_cm if w.valid_time in snow else None,
+                          **({} if w.valid_time in hours & wind[c] else {"wind_speed_kmh": None, "speed_10m": None}))
+                  for w in ws]
     return out
 
 
@@ -264,7 +304,7 @@ class PointResult:
     b0_leeward_fraction: float | None
     m1_loading: float
     m1_scour: float
-    m1_net: float
+    m1_net: float | None  # None: no hour with usable wind, which is not the same as no transport
     hours_used: int
     hours_stitched: int
 
@@ -310,7 +350,7 @@ def score_point(
         b0_leeward_fraction=(lee_weight / total_weight) if total_weight else None,
         m1_loading=loading,
         m1_scour=scour,
-        m1_net=loading - scour,
+        m1_net=(loading - scour) if used else None,
         hours_used=used,
         hours_stitched=stitched,
     )
@@ -419,28 +459,24 @@ def _score(target_id: str, kind: str, conn: sqlite3.Connection, pts, sx_rows, as
     for seq, d, v in sx_rows:
         sx.setdefault(seq, {})[d] = v
 
-    weather_cache: dict[int, list[HourlyWeather]] = {}
-    history_cache: dict[int, list[HourlyWeather]] = {}
+    z_cells = {cell_id: z_cell for _, _, cell_id, _, z_cell in pts}
+    history_start = start - timedelta(hours=p.fresh_snow_hours)
+    stored = {c: best_available_weather(conn, c, history_start, as_of, as_of, allow_stitched, p.publication_lag_hours,
+                                        p.wind_level) for c in z_cells}
+    weather = equal_hours(stored, z_cells, start, p.wind_level)
     results = []
     newest: datetime | None = None
     n_hours = n_stitched = 0
     for seq, aspect, cell_id, z_point, z_cell in pts:
-        if cell_id not in weather_cache:
-            weather_cache[cell_id] = best_available_weather(
-                conn, cell_id, start, as_of, as_of, allow_stitched, p.publication_lag_hours, p.wind_level
-            )
-            history_cache[cell_id] = best_available_weather(
-                conn, cell_id, start - timedelta(hours=p.fresh_snow_hours), start, as_of, allow_stitched,
-                p.publication_lag_hours, p.wind_level,
-            )
-        wx = weather_cache[cell_id]
+        wx = [w for w in weather[cell_id] if w.valid_time > start]
+        history = [w for w in weather[cell_id] if w.valid_time <= start]
         if p.wind_level == "blend":
             wx = blend_for_height(wx, z_point, z_cell)
-        r = score_point(wx, aspect, sx.get(seq, {}), p, history_cache[cell_id])
+        r = score_point(wx, aspect, sx.get(seq, {}), p, history)
         r.seq = seq
         results.append(r)
-    for wx in weather_cache.values():
-        for w in wx:
+    for wx in stored.values():
+        for w in (w for w in wx if w.valid_time > start):
             n_hours += 1
             n_stitched += w.product == "historical_stitched"
             if w.issue_time and (newest is None or w.issue_time > newest):

@@ -85,3 +85,34 @@ def test_blend_weight_and_vector_mix():
     assert mid.wind_speed_kmh == pytest.approx(10 * math.cos(math.radians(10)))
     top = ex.blend_for_height([w], 3200.0, 2000.0)[0]
     assert top.wind_speed_kmh == pytest.approx(10.0) and top.wind_from_deg == pytest.approx(10.0)
+
+
+def both_levels(h, z_700=3000.0, snow=0.0, **kw):
+    return ex.HourlyWeather(T0 + timedelta(hours=h), None, None, snow, "single_run", T0, **{
+        "speed_10m": 30.0, "from_10m": 270.0, "speed_700": 60.0, "from_700": 300.0, "z_700_m": z_700, **kw})
+
+
+def test_700hpa_below_the_model_ground_uses_the_10m_wind():
+    """Deep low over a high cell: no air exists at that level, so the hour is kept with the 10 m wind (D87)."""
+    assert ex.blend_weight(3456, 2900, 2843) == 0.0
+    low = ex.blend_for_height([both_levels(1, z_700=2843.0)], 3456.0, 2900.0)[0]
+    assert low.wind_speed_kmh == pytest.approx(30.0) and low.wind_from_deg == pytest.approx(270.0)
+
+
+def test_equal_hours_blanks_what_not_every_cell_has():
+    full = [both_levels(h, snow=1.0) for h in range(-2, 5)]
+    gaps = [both_levels(h, snow=None if h == -1 else 1.0, speed_10m=None if h == 2 else 30.0) for h in range(-2, 4)]
+    empty = [both_levels(h, speed_700=None) for h in range(-2, 5)]
+    out = ex.equal_hours({1: full, 2: gaps, 3: empty}, {1: 2000.0, 2: 2000.0, 3: 2000.0}, T0, "blend")
+    at = lambda ws, ok: [round((w.valid_time - T0).total_seconds() / 3600) for w in ws if ok(w)]  # noqa: E731
+    wind = lambda w: ex.has_wind(w, 2000.0, "blend") and w.valid_time > T0  # noqa: E731
+    assert at(out[1], wind) == at(out[2], wind) == [1, 3]  # hour 2 lacks wind, hour 4 lacks a row in cell 2
+    assert at(out[3], wind) == []  # and the empty cell held nobody back
+    snow = lambda w: w.snowfall_cm is not None  # noqa: E731
+    assert at(out[1], snow) == at(out[2], snow) == [-2, 0, 1, 2, 3]
+    assert full[4].speed_10m == 30.0  # the input is not changed
+
+
+def test_no_usable_wind_is_none_and_not_zero():
+    r = ex.score_point([both_levels(1)], 90, {270.0: 20.0}, P)  # no wind chosen for the point yet
+    assert r.m1_net is None and r.hours_used == 0

@@ -67,7 +67,7 @@ Planned (one migration per task, numbers assigned when built):
 ## Conventions
 
 - Times: ISO 8601 UTC strings ending in `Z` in the database.
-- Method versions: every derived row carries `method_version` (for example `m1-sx-transport-v6`).
+- Method versions: every derived row carries `method_version` (for example `m1-sx-transport-v7`).
 - Rerun without duplicates: unique indexes plus `INSERT ... ON CONFLICT DO UPDATE`.
 - Network: each source module takes a `fetch_json` function argument so tests pass a fake.
   See `tests/fake_openmeteo.py` and `validation/stations.py` for the pattern.

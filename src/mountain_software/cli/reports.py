@@ -209,6 +209,17 @@ def cmd_capture_add(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_capture_import(args: argparse.Namespace) -> int:
+    from .. import capture as cp
+
+    inbox = Path(args.inbox) if args.inbox else cp.INBOX
+    rep = cp.import_inbox(db.connect(args.db), inbox, Path(args.raw_dir))
+    for e in rep.errors:
+        print(f"rejected {e}")
+    print(f"{rep.new} new posts from the browser button, {rep.facts} facts, {rep.known} already stored, {len(rep.errors)} rejected")
+    return 0
+
+
 def cmd_capture_list(args: argparse.Namespace) -> int:
     from .. import capture as cp
 
@@ -373,6 +384,10 @@ def add_commands(sub) -> None:
     ca.add_argument("--note")
     ca.add_argument("--raw-dir", default="data/raw/captures")
     ca.set_defaults(func=cmd_capture_add)
+    ci = cap.add_parser("import", help="store the posts saved with the browser button (extension/capture-button)")
+    ci.add_argument("--inbox", help="folder the button saves to (default: Downloads/MountainCaptures)")
+    ci.add_argument("--raw-dir", default="data/raw/captures")
+    ci.set_defaults(func=cmd_capture_import)
     cl = cap.add_parser("list", help="newest captures with their facts")
     cl.add_argument("--limit", type=int, default=20)
     cl.set_defaults(func=cmd_capture_list)

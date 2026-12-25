@@ -76,6 +76,7 @@ search, manual capture, time-decay hypotheses, Windy-inspired views. Briefs are 
 | P6-14 | Full Rockies HRDPS grid from ECCC (option A) | L | P6-11 | done | - |
 | P6-15 | Snow and bare ground from Sentinel-2 (option B) | L | P6-11 | done | - |
 | P6-16 | More report websites and the local model on a schedule (option C) | M | P6-11 | done | - |
+| P6-17 | One-click save button for posts in Brave | S | P6-11 | done | [brief](phase-6/P6-17-capture-button.md) |
 | P6-06 | Time-decay hypotheses (pluggable decay, compared against labels) | M | P6-03 | blocked: needs at least 10 reviewed labels (see Needs McKinley); D76 deferred the decay rule until it can be tested | - |
 
 ## Needs McKinley (blocking or soon)

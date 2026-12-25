@@ -50,7 +50,7 @@ is committed.
 | `service/` | the always-on service (D91): `jobs.py` (what runs, how often, the least each source should bring), `run.py` (the loop, one process per job, lock, backup), `publish.py` (score, build, swap the website), `autostart.py` (Task Scheduler) |
 | `satellite/` | Sentinel-2 snow and bare-ground maps around each peak (D91): `sentinel.py` (search, read, classify, change by aspect), `page.py` (`snow.html`) |
 | `extract/` | `llm.py`: a local model in LM Studio (localhost only) proposes wind facts from texts allowed to go to a model; quotes checked against the text (D84). `evaluate.py`: hand-check sample, precision with a Wilson interval, rules versus model; `mountain extract ...` | built (P6-03) |
-| `capture.py` | posts pasted by hand (D83): text to git-ignored `data/raw/captures/`, rule facts and quotes in the database; `mountain capture add/list/reextract`, Input page tab | built (P6-05) |
+| `capture.py` | posts pasted by hand (D83): text to git-ignored `data/raw/captures/`, rule facts and quotes in the database; `mountain capture add/import/list/reextract`; `extension/capture-button` is the browser button that feeds `import` (D94), Input page tab | built (P6-05) |
 | `search.py` | full-text search (D81): FTS5 index over peaks, web reports, MIN reports, observations and captures (titles, places, quotes), rebuilt on change; `mountain search`, app page Search | built (P6-04) |
 | `evaluation/` | `dataset.py` (labels joined to B0/M1 computed as of the observation), `splits.py` (chronological with embargo, leave one region out), `score.py` (AUC, balanced accuracy, paired bootstrap), `report.py` (`mountain evaluate` writes `docs/research-log/<date>-b0-vs-m1.md`) | built (P4-03) |
 

@@ -56,6 +56,7 @@ JOBS: tuple[Job, ...] = (
     Job("satellite", "Sentinel-2 snow maps", ("satellite", "collect"), 24, 24, "sentinel-2", 120,
         Freshness("SELECT MAX(acquired_utc) FROM satellite_scenes", 24 * 10)),
     Job("local-ai", "Local model reads allowed reports", ("extract", "llm", "--limit", "200"), 6, 6, "gpu", 180),
+    Job("captures", "Posts saved with the browser button", ("capture", "import"), 1 / 6, 1 / 6, "captures", 5),
     Job("publish", "Score every peak and rebuild the website", ("service", "publish"), 6, 6, "publish", 30),
     Job("backup", "Database copy on the other drive", ("service", "backup"), 24, 24, "database", 30),
 )

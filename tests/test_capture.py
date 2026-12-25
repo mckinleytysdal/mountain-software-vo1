@@ -91,3 +91,68 @@ def test_cli_capture(tmp_path, capsys):
     capsys.readouterr()
     assert cli.main(base + ["list"]) == 0
     assert "1 captures shown" in capsys.readouterr().out
+
+
+def _button_file(inbox, name="post-1.json", **over):
+    import json
+
+    inbox.mkdir(exist_ok=True)
+    d = {"format": "mountain-capture-1", "saved_utc": "2026-12-24T10:00:00.000Z", "text": POST,
+         "url": "https://www.facebook.com/groups/1/posts/22/?__cft__[0]=AZXsecret&__tn__=R#x"} | over
+    (inbox / name).write_text(json.dumps(d), encoding="utf-8")
+
+
+def test_button_files_are_stored_once_and_moved_away(peaks, tmp_path):
+    inbox, raw = tmp_path / "in", tmp_path / "raw"
+    _button_file(inbox)
+    rep = cp.import_inbox(peaks, inbox, raw)
+    assert (rep.new, rep.known, rep.errors) == (1, 0, []) and rep.facts == 2
+    row = peaks.execute("SELECT * FROM captures").fetchone()
+    assert (row["platform"], row["url"], row["captured_utc"]) == (
+        "facebook", "https://www.facebook.com/groups/1/posts/22/", "2026-12-24T10:00:00Z")
+    peaks.execute("UPDATE captures SET observed_date = '2026-12-20'")
+    peaks.commit()
+    _button_file(inbox)  # the same post again: what was added by hand stays
+    assert cp.import_inbox(peaks, inbox, raw).known == 1
+    assert peaks.execute("SELECT COUNT(*), MAX(observed_date) FROM captures").fetchone()[:] == (1, "2026-12-20")
+    assert not list(inbox.iterdir()) and len(list((raw / "imported").iterdir())) == 2
+
+
+def test_bad_button_files_are_set_aside_with_a_reason(peaks, tmp_path):
+    inbox, raw = tmp_path / "in", tmp_path / "raw"
+    _button_file(inbox, "post-a.json", format="other")
+    _button_file(inbox, "post-b.json", text=" ")
+    _button_file(inbox, "post-c.json", url="javascript:alert(1)")
+    _button_file(inbox, "post-d.json", url="https://explor8ion.com/trips/x/")
+    (inbox / "post-e.json").write_text("{", encoding="utf-8")
+    (inbox / "holiday.json").write_text("{}", encoding="utf-8")  # not ours: never touched
+    rep = cp.import_inbox(peaks, inbox, raw)
+    assert rep.new == 0 and len(rep.errors) == 5 and "language model" in rep.errors[3]
+    assert [p.name for p in inbox.iterdir()] == ["holiday.json"]
+    assert peaks.execute("SELECT COUNT(*) FROM captures").fetchone()[0] == 0
+    assert cp.import_inbox(peaks, tmp_path / "no-such-folder", raw).new == 0
+
+
+@pytest.mark.parametrize("url, want", [
+    ("https://m.facebook.com/story.php?story_fbid=5&id=6&mibextid=q", "https://m.facebook.com/story.php?story_fbid=5&id=6"),
+    ("https://www.instagram.com/p/Ab1/?igsh=zz&img_index=1", "https://www.instagram.com/p/Ab1/"),
+    ("https://forum.test/t?id=4&utm_source=x&fbclid=y", "https://forum.test/t?id=4"),
+])
+def test_links_lose_their_tracking_codes(url, want):
+    assert cp.clean_url(url) == want
+
+
+def test_the_button_can_only_act_on_a_click():
+    """No standing access to any website, no page scripts, no network: what D94 promises."""
+    import json
+    import re
+    from pathlib import Path
+
+    folder = Path(__file__).resolve().parents[1] / "extension/capture-button"
+    m = json.loads((folder / "manifest.json").read_text(encoding="utf-8"))
+    assert set(m["permissions"]) == {"activeTab", "scripting", "downloads", "contextMenus"}
+    assert not {"host_permissions", "optional_host_permissions", "content_scripts", "externally_connectable"} & set(m)
+    js = (folder / "worker.js").read_text(encoding="utf-8")
+    assert not re.search(r"fetch\(|XMLHttpRequest|WebSocket|sendBeacon|scrollTo|scrollBy|\.click\(|cookies|alarms|tabs\.(create|update)", js)
+    assert f'"{cp.INBOX.name}"' in js and cp.INBOX_FORMAT in js and str(cp.MAX_CHARS) in js
+

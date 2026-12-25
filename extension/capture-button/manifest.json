@@ -1,0 +1,11 @@
+{
+  "manifest_version": 3,
+  "name": "Mountain Software: save this post",
+  "version": "1.0.0",
+  "description": "Saves the text you selected, and its link, to a file on this PC. Works only when you click it.",
+  "permissions": ["activeTab", "scripting", "downloads", "contextMenus"],
+  "background": { "service_worker": "worker.js" },
+  "action": { "default_title": "Select a post's text, then click to save it", "default_icon": { "16": "icon16.png", "32": "icon32.png" } },
+  "icons": { "16": "icon16.png", "32": "icon32.png", "128": "icon128.png" },
+  "commands": { "_execute_action": { "suggested_key": { "default": "Alt+Shift+M" } } }
+}

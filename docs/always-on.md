@@ -48,6 +48,7 @@ that turns the source red on the Data health page, whatever the HTTP status was.
 | Ridge-top stations | hourly | hourly | built for 3; 57 listed in the Rockies box |
 | Label candidates from MIN | after new MIN reports | same | built |
 | Local model on MIN and guide reports | every 6 h, 200 texts | same | built (P6-16) |
+| Posts saved with the browser button | every 10 min | same | built (P6-17) |
 | Scores and website | after new weather | same | built (P6-13) |
 | Database copy to C: | daily | daily | built |
 | ACMG Mountain Conditions Report | daily | every 6 h | collector built |

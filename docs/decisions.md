@@ -1088,3 +1088,14 @@ purpose: one starting with `product` made the scoring query 40 times slower (8 m
 and `exposure/index.py` was split into weather, methods and running. No new dependency. CI (`ci.yml`, before: `tests.yml`) now also
 runs `ruff check` with rules that find mistakes only, no style rules. Ruff runs through `uvx` at a pinned version,
 so it is not a project dependency.
+
+**D94. A save button in the browser, not a scraper (P6-17, 2026-12-25).** Automated collection from
+Facebook and Instagram stays out of scope: the posts belong to other people, some are in private
+groups, and the platforms forbid it. Built instead: an extension that saves the text the user has
+selected when they click it. It asks the browser for the clicked tab only (`activeTab`), has no
+website permissions, and never scrolls or opens anything. It writes a file to Downloads, and the
+service imports it, so no network port is opened and saving works while the service is off. Links lose
+their tracking codes. Author and dates are left empty instead of guessed. Captures are read by the
+local model, so text from a collected site that forbids that (Explor8ion) is now refused as a capture,
+pasted or clicked. Checked in Brave without a window on an invented feed page; not checked on Facebook
+or Instagram themselves.

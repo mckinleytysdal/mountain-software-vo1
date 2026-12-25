@@ -17,7 +17,6 @@ if str(ROOT / "src") not in sys.path:
     sys.path.insert(0, str(ROOT / "src"))
 
 from mountain_software import db  # noqa: E402
-from mountain_software.viewer import data as vd  # noqa: E402
 
 AVCAN = "https://avalanche.ca/forecasts"
 LABEL = "relative exposure to potential wind loading"

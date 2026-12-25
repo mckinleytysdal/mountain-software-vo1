@@ -33,7 +33,8 @@ from pathlib import Path
 from typing import Any
 
 from ..health.sources import logged_run
-from .client import AvcanError, Fetch
+from ..times import to_text
+from .client import AvcanError, Fetch, decode_json
 from .forecasts import to_utc_z
 
 SOURCE_ID = "avcan_min"
@@ -129,6 +130,8 @@ def _observed(item: dict, published: str | None) -> str:
     (19:00 UTC) stands for it, or the time of posting if that came first."""
     if item.get("datetime"):
         return to_utc_z(item["datetime"])
+    if not isinstance(item.get("date"), str):
+        raise ValueError("no observation time or day")
     noon = f"{date.fromisoformat(item['date'][:10]).isoformat()}T19:00:00Z"
     return min(noon, published) if published and published[:10] == noon[:10] else noon
 
@@ -209,10 +212,7 @@ def _get(fetch: Fetch, url: str, raw_path: Path, report: Report) -> Any:
     report.requests += 1
     raw_path.parent.mkdir(parents=True, exist_ok=True)
     raw_path.write_bytes(body)
-    try:
-        return json.loads(body)
-    except json.JSONDecodeError as exc:
-        raise AvcanError(f"{url}: response is not JSON ({exc}); raw body kept at {raw_path}") from exc
+    return decode_json(body, url, raw_path)
 
 
 def list_window(fetch: Fetch, start: date, end: date, raw_dir: Path, stamp: str, report: Report) -> list[dict]:
@@ -252,10 +252,36 @@ def collect(
     return report
 
 
-def _collect(conn, fetch, since, until, raw_dir, now, refresh, report: Report) -> Report:
+@dataclass(frozen=True)
+class RawReport:
+    """One report inside our regions, exactly as the API gave it, and where its raw copy belongs."""
+
+    submission: Submission
+    path: Path
+    body: bytes
+
+    def is_unchanged(self) -> bool:
+        return self.path.exists() and self.path.read_bytes() == self.body
+
+
+def read_item(item: dict, boxes: dict[str, Box], raw_dir: Path) -> RawReport | None:
+    """One report from the list, or None when it has no place or lies outside our regions."""
+    loc = item.get("location") or {}
+    if loc.get("latitude") is None or loc.get("longitude") is None:
+        return None
+    region_id = region_for(float(loc["latitude"]), float(loc["longitude"]), boxes)
+    if region_id is None:
+        return None
+    sub = parse_submission(item, region_id)
+    body = json.dumps(item, ensure_ascii=False, sort_keys=True).encode("utf-8")
+    return RawReport(sub, raw_dir / f"submission_{sub.submission_id}.json", body)
+
+
+def _collect(conn: sqlite3.Connection, fetch: Fetch, since: date, until: date, raw_dir: Path, now: datetime | None,
+             refresh: bool, report: Report) -> Report:
     now = now or datetime.now(UTC)
     stamp = now.astimezone(UTC).strftime("%Y%m%dT%H%M%SZ")
-    fetched = now.astimezone(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
+    fetched = to_text(now)
     boxes = region_boxes(conn)
     if not boxes:
         report.notes.append("no routes or summit grids loaded: nothing to match reports to (run mountain routes load)")
@@ -263,25 +289,26 @@ def _collect(conn, fetch, since, until, raw_dir, now, refresh, report: Report) -
     stored = {r[0] for r in conn.execute("SELECT submission_id FROM min_submissions")}
     for start, end in date_windows(since, until):
         report.windows += 1
-        kept: list[tuple[Submission, str]] = []
+        changed: list[RawReport] = []
         for item in list_window(fetch, start, end, raw_dir, stamp, report):
             report.seen += 1
-            loc = item.get("location") or {}
-            if loc.get("latitude") is None or loc.get("longitude") is None:
+            try:
+                raw = read_item(item, boxes, raw_dir)
+            except (ValueError, TypeError, AttributeError) as exc:  # one odd report never loses the window
+                sid = item.get("submissionID") if isinstance(item, dict) else None
+                report.errors.append(f"report {sid or 'without id'} not read: {exc}")
                 continue
-            region_id = region_for(float(loc["latitude"]), float(loc["longitude"]), boxes)
-            if region_id is None:
+            if raw is None:
                 continue
             report.kept += 1
-            sid = item["submissionID"]
-            raw_path = raw_dir / f"submission_{sid}.json"
-            body = json.dumps(item, ensure_ascii=False, sort_keys=True).encode("utf-8")
-            if sid in stored and not refresh and raw_path.exists() and raw_path.read_bytes() == body:
+            if raw.submission.submission_id in stored and not refresh and raw.is_unchanged():
                 report.unchanged += 1
                 continue
-            sub = parse_submission(item, region_id)
-            raw_path.write_bytes(body)
-            kept.append((sub, str(raw_path)))
-        report.rows_written += store_submissions(conn, kept, fetched)
-        stored |= {s.submission_id for s, _ in kept}
+            changed.append(raw)
+        report.rows_written += store_submissions(conn, [(r.submission, str(r.path)) for r in changed], fetched)
+        # The raw copy decides whether a report counts as unchanged next time, so it is written only
+        # once the database has the report. A crash in between means one more upsert, not a lost edit.
+        for r in changed:
+            r.path.write_bytes(r.body)
+        stored |= {r.submission.submission_id for r in changed}
     return report

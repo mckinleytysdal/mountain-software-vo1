@@ -2,7 +2,6 @@
 
 import json
 from datetime import UTC, datetime
-from pathlib import Path
 
 import pytest
 
@@ -12,8 +11,7 @@ from mountain_software.extract import evaluate as ev
 from mountain_software.extract import llm
 from mountain_software.web import explor8ion as e8
 from mountain_software.web import mcr
-from test_web import FakeSite, fetcher, mcr_site
-from test_web_explor8ion import ROBOTS
+from test_web import fetcher, mcr_site
 from test_web_explor8ion import site as e8_site
 
 NOW = datetime(2026, 12, 20, 18, tzinfo=UTC)

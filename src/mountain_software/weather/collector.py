@@ -133,6 +133,52 @@ def _request(
 # ---------------------------------------------------------------- cells
 
 
+def _points_without_cell(conn: sqlite3.Connection, model: str, route_ids: list[str] | None,
+                         peak_ids: list[str] | None) -> list[sqlite3.Row]:
+    """Route points and summit-grid points still to look up, as (kind, owner, seq, lat, lon, ele_gpx_m)."""
+    def only(column: str, ids: list[str] | None) -> str:
+        return f" AND {column} IN ({','.join('?' * len(ids))})" if ids else ""
+
+    # Naming only routes leaves the peaks out, and the other way round. Naming neither takes all.
+    todo: list[sqlite3.Row] = []
+    if route_ids or not peak_ids:
+        todo += conn.execute(
+            f"""SELECT 'route' AS kind, rp.route_id AS owner, rp.seq AS seq, rp.lat, rp.lon, rp.ele_gpx_m FROM route_points rp
+                LEFT JOIN route_point_cells c ON c.route_id = rp.route_id AND c.seq = rp.seq AND c.model = ?
+                WHERE c.cell_id IS NULL{only('rp.route_id', route_ids)} ORDER BY rp.route_id, rp.seq""",
+            [model, *(route_ids or [])]).fetchall()
+    if peak_ids or not route_ids:
+        todo += conn.execute(
+            f"""SELECT 'peak' AS kind, pp.peak_id AS owner, pp.point_id AS seq, pp.lat, pp.lon, NULL AS ele_gpx_m
+                FROM peak_points pp
+                LEFT JOIN peak_point_cells c ON c.peak_id = pp.peak_id AND c.point_id = pp.point_id AND c.model = ?
+                WHERE c.cell_id IS NULL{only('pp.peak_id', peak_ids)} ORDER BY pp.peak_id, pp.point_id""",
+            [model, *(peak_ids or [])]).fetchall()
+    return todo
+
+
+def _link_point(conn: sqlite3.Connection, point: sqlite3.Row, model: str, cell_id: int, s: om.LocationSeries) -> None:
+    """Remember which cell a point belongs to, and how far the cell's centre is from it."""
+    distance = haversine_m(point["lat"], point["lon"], s.grid_lat, s.grid_lon)
+    if point["kind"] == "peak":
+        conn.execute(
+            """INSERT INTO peak_point_cells (peak_id, point_id, model, cell_id, distance_to_cell_m, method_version)
+               VALUES (?, ?, ?, ?, ?, ?)
+               ON CONFLICT(peak_id, point_id, model) DO UPDATE SET cell_id = excluded.cell_id,
+                distance_to_cell_m = excluded.distance_to_cell_m, method_version = excluded.method_version""",
+            (point["owner"], point["seq"], model, cell_id, distance, CELL_METHOD_VERSION))
+        return
+    known = point["ele_gpx_m"] is not None and s.elevation_m is not None
+    offset = point["ele_gpx_m"] - s.elevation_m if known else None
+    conn.execute(
+        """INSERT INTO route_point_cells (route_id, seq, model, cell_id, distance_to_cell_m, ele_offset_gpx_m, method_version)
+           VALUES (?, ?, ?, ?, ?, ?, ?)
+           ON CONFLICT(route_id, seq, model) DO UPDATE SET cell_id = excluded.cell_id,
+            distance_to_cell_m = excluded.distance_to_cell_m, ele_offset_gpx_m = excluded.ele_offset_gpx_m,
+            method_version = excluded.method_version""",
+        (point["owner"], point["seq"], model, cell_id, distance, offset, CELL_METHOD_VERSION))
+
+
 def discover_cells(
     conn: sqlite3.Connection,
     fetch: om.Fetcher,
@@ -155,28 +201,12 @@ def discover_cells(
     is processed; with one or both, only the named routes and peaks are, so a
     route-limited run behaves as before.
     """
-    report = Report()
-    sql = """SELECT 'route' AS kind, rp.route_id AS owner, rp.seq AS seq, rp.lat, rp.lon, rp.ele_gpx_m FROM route_points rp
-             LEFT JOIN route_point_cells c ON c.route_id = rp.route_id AND c.seq = rp.seq AND c.model = ?
-             WHERE c.cell_id IS NULL"""
-    args: list[Any] = [model]
-    if route_ids:
-        sql += f" AND rp.route_id IN ({','.join('?' * len(route_ids))})"
-        args += route_ids
-    todo = list(conn.execute(sql + " ORDER BY rp.route_id, rp.seq", args).fetchall()) if route_ids or not peak_ids else []
-    if peak_ids or not route_ids:
-        psql = """SELECT 'peak' AS kind, pp.peak_id AS owner, pp.point_id AS seq, pp.lat, pp.lon, NULL AS ele_gpx_m
-                  FROM peak_points pp
-                  LEFT JOIN peak_point_cells c ON c.peak_id = pp.peak_id AND c.point_id = pp.point_id AND c.model = ?
-                  WHERE c.cell_id IS NULL"""
-        pargs: list[Any] = [model]
-        if peak_ids:
-            psql += f" AND pp.peak_id IN ({','.join('?' * len(peak_ids))})"
-            pargs += peak_ids
-        todo += conn.execute(psql + " ORDER BY pp.peak_id, pp.point_id", pargs).fetchall()
-    before = conn.execute("SELECT COUNT(*) FROM weather_cells WHERE model = ?", (model,)).fetchone()[0]
+    def count_cells() -> int:
+        return conn.execute("SELECT COUNT(*) FROM weather_cells WHERE model = ?", (model,)).fetchone()[0]
 
-    for batch in _chunks(todo, batch_size):
+    report = Report()
+    before = count_cells()
+    for batch in _chunks(_points_without_cell(conn, model, route_ids, peak_ids), batch_size):
         params = {
             "latitude": om.coords_param([r["lat"] for r in batch]),
             "longitude": om.coords_param([r["lon"] for r in batch]),
@@ -194,39 +224,10 @@ def discover_cells(
         series = [om.parse_location(loc, ["temperature_2m"]) for loc in locations]
         with conn:
             _record_fetch(conn, om.FORECAST_URL, "cell_discovery", params, raw_path, digest, None, ISSUE_NOTE_DISCOVERY, series)
-            for point, s in zip(batch, series):
+            for point, s in zip(batch, series, strict=True):
                 cell_id = get_or_create_cell(conn, model, s.grid_lat, s.grid_lon, s.elevation_m)
-                if point["kind"] == "peak":
-                    conn.execute(
-                        """INSERT INTO peak_point_cells (peak_id, point_id, model, cell_id, distance_to_cell_m,
-                            method_version) VALUES (?, ?, ?, ?, ?, ?)
-                           ON CONFLICT(peak_id, point_id, model) DO UPDATE SET cell_id = excluded.cell_id,
-                            distance_to_cell_m = excluded.distance_to_cell_m, method_version = excluded.method_version""",
-                        (point["owner"], point["seq"], model, cell_id,
-                         haversine_m(point["lat"], point["lon"], s.grid_lat, s.grid_lon), CELL_METHOD_VERSION),
-                    )
-                    continue
-                offset = None
-                if point["ele_gpx_m"] is not None and s.elevation_m is not None:
-                    offset = point["ele_gpx_m"] - s.elevation_m
-                conn.execute(
-                    """INSERT INTO route_point_cells (route_id, seq, model, cell_id, distance_to_cell_m,
-                        ele_offset_gpx_m, method_version) VALUES (?, ?, ?, ?, ?, ?, ?)
-                       ON CONFLICT(route_id, seq, model) DO UPDATE SET cell_id = excluded.cell_id,
-                        distance_to_cell_m = excluded.distance_to_cell_m, ele_offset_gpx_m = excluded.ele_offset_gpx_m,
-                        method_version = excluded.method_version""",
-                    (
-                        point["owner"],
-                        point["seq"],
-                        model,
-                        cell_id,
-                        haversine_m(point["lat"], point["lon"], s.grid_lat, s.grid_lon),
-                        offset,
-                        CELL_METHOD_VERSION,
-                    ),
-                )
-    after = conn.execute("SELECT COUNT(*) FROM weather_cells WHERE model = ?", (model,)).fetchone()[0]
-    report.cells_found = after - before
+                _link_point(conn, point, model, cell_id, s)
+    report.cells_found = count_cells() - before
     return report
 
 

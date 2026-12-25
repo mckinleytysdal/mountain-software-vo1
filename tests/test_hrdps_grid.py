@@ -31,6 +31,15 @@ def fake_crop(monkeypatch):
     monkeypatch.setattr(hg, "crop", crop)
 
 
+@pytest.fixture(autouse=True)
+def plenty_of_disk(monkeypatch):
+    """The real free space of the PC running the tests must not decide their result."""
+    import shutil
+    from types import SimpleNamespace
+
+    monkeypatch.setattr(shutil, "disk_usage", lambda path: SimpleNamespace(total=2e12, used=1e12, free=1e12))
+
+
 def body(post, host="https://dd1.weather.gc.ca/"):
     return f"20261225030000.1 {host} {post.url.split('weather.gc.ca/')[1]}".encode()
 
@@ -114,7 +123,7 @@ def test_one_missing_file_is_reported_and_the_rest_goes_on(conn, tmp_path):
 
 def test_no_new_grids_when_the_drive_is_nearly_full(tmp_path):
     with pytest.raises(OSError, match="GB free"):
-        hg.check_space(tmp_path, min_free_gb=1e9)
+        hg.check_space(tmp_path, min_free_gb=1e6)
 
 
 def test_missing_values_survive_packing():

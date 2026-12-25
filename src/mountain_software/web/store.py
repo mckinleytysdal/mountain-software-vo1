@@ -1,26 +1,25 @@
-"""What every web adapter shares (P6-01, P6-02): the logged fetch and the report writer.
+"""Where web reports are written (P6-01, P6-02), and how stored ones are read again.
 
-A fetch is always one row in ``web_fetches`` (refusals too) and, when it succeeds, one raw page
-under the git-ignored raw folder. A report is one row in ``web_reports`` (link and metadata,
-never the text) and its rule facts in ``web_facts``, replaced on every rerun.
+A report is one row in ``web_reports`` (link and metadata, never the text) and its rule facts in
+``web_facts``, replaced on every rerun. The crawl itself is in ``crawl.py``.
 """
 
 from __future__ import annotations
 
-import hashlib
-import html as htmlmod
-import re
 import sqlite3
+from collections.abc import Callable
 from dataclasses import dataclass, field
-from datetime import UTC, datetime
+from datetime import datetime
 from pathlib import Path
 
+from ..times import from_text, to_text
 from . import facts as fx
-from .polite import Disallowed, PoliteFetcher
 
 
 @dataclass
 class CrawlReport:
+    """What one crawl did. ``health.sources.logged_run`` copies it into the run log."""
+
     rows_written: int = 0
     reports_new: int = 0
     facts: int = 0
@@ -46,36 +45,6 @@ class ReportMeta:
     text: str
 
 
-def html_text(fragment: str) -> str:
-    fragment = re.sub(r"(?is)<(script|style|iframe)[^>]*>.*?</\1>", " ", fragment)
-    fragment = re.sub(r"(?i)</p>|<br\s*/?>", "\n", fragment)
-    return re.sub(r"[ \t]+", " ", htmlmod.unescape(re.sub(r"<[^>]+>", " ", fragment))).strip()
-
-
-def stamp(now: datetime) -> str:
-    return now.astimezone(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
-
-
-def fetch_logged(conn: sqlite3.Connection, fetcher: PoliteFetcher, source_id: str, url: str, raw_dir: Path,
-                 name: str, clock=lambda: datetime.now(UTC)) -> tuple[int | None, str]:
-    """One logged request; the row gets the time the request finished, not the crawl's start."""
-    try:
-        status, body = fetcher.get(url)
-    except Disallowed as e:
-        conn.execute("INSERT INTO web_fetches (source_id, url, fetched_utc, note) VALUES (?, ?, ?, ?)",
-                     (source_id, url, stamp(clock()), str(e)))
-        raise
-    raw_path = None
-    if status == 200:
-        raw_dir.mkdir(parents=True, exist_ok=True)
-        raw = raw_dir / f"{name}.html"
-        raw.write_bytes(body)
-        raw_path = str(raw)
-    conn.execute("INSERT INTO web_fetches (source_id, url, fetched_utc, http_status, sha256, raw_path) VALUES (?, ?, ?, ?, ?, ?)",
-                 (source_id, url, stamp(clock()), status, hashlib.sha256(body).hexdigest(), raw_path))
-    return status, body.decode("utf-8", "replace")
-
-
 def store_report(conn: sqlite3.Connection, source_id: str, parser_version: str, rep: ReportMeta,
                  refs: list[fx.PeakRef], now: datetime) -> int:
     """Write one report and its facts. Returns the number of facts."""
@@ -88,7 +57,7 @@ def store_report(conn: sqlite3.Connection, source_id: str, parser_version: str, 
                lat = excluded.lat, lon = excluded.lon,
                fetched_utc = excluded.fetched_utc, parser_version = excluded.parser_version""",
         (rep.url, source_id, rep.key, rep.title, rep.kind, rep.location, rep.author, rep.published_date,
-         rep.observed_date, rep.lat, rep.lon, stamp(now), parser_version),
+         rep.observed_date, rep.lat, rep.lon, to_text(now), parser_version),
     )
     conn.execute("DELETE FROM web_facts WHERE url = ?", (rep.url,))
     found = fx.extract(refs, rep.text, rep.title, rep.location, rep.lat, rep.lon)
@@ -102,10 +71,12 @@ def store_report(conn: sqlite3.Connection, source_id: str, parser_version: str, 
 
 
 def known_keys(conn: sqlite3.Connection, source_id: str) -> set[str]:
+    """The site's own ids of every report already stored."""
     return {r[0] for r in conn.execute("SELECT report_key FROM web_reports WHERE source_id = ?", (source_id,))}
 
 
-def reparse(conn: sqlite3.Connection, source_id: str, raw_dir: Path, rebuild) -> CrawlReport:
+def reparse(conn: sqlite3.Connection, source_id: str, raw_dir: Path,
+            rebuild: Callable[[str, sqlite3.Row], ReportMeta]) -> CrawlReport:
     """Re-extract every stored report of a source from its cached raw page, with no request.
 
     ``rebuild(page, row)`` returns a :class:`ReportMeta` for one report (``row`` is its
@@ -126,7 +97,7 @@ def reparse(conn: sqlite3.Connection, source_id: str, raw_dir: Path, rebuild) ->
             out.errors.append(f"{row['url']}: {e}")
             continue
         parser = conn.execute("SELECT parser_version FROM web_reports WHERE url = ?", (row["url"],)).fetchone()[0]
-        fetched = datetime.fromisoformat(row["fetched_utc"].replace("Z", "+00:00"))
+        fetched = from_text(row["fetched_utc"])
         with conn:
             n = store_report(conn, source_id, parser, meta, refs, fetched)
         out.reports_new += 1

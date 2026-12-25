@@ -15,8 +15,10 @@ import sqlite3
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
+from typing import Any
 
 from ..health.sources import logged_run
+from ..times import to_text
 from . import areas as ar
 from .client import AREAS_URL, DEFAULT_RAW_DIR, METADATA_URL, PRODUCTS_URL, Fetch, fetch_and_save
 
@@ -41,31 +43,46 @@ def to_utc_z(text: str) -> str:
     if not isinstance(text, str) or not text.strip():
         raise ValueError(f"missing timestamp: {text!r}")
     dt = datetime.fromisoformat(text.strip().replace("Z", "+00:00"))
-    if dt.tzinfo is None:
-        raise ValueError(f"timestamp without a time zone: {text!r}")
-    return dt.astimezone(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
+    return to_text(dt)
 
 
-def parse_products(products: list[dict]) -> list[Forecast]:
-    """One :class:`Forecast` per avalanche forecast product. Other product types are skipped."""
+def parse_product(p: dict[str, Any]) -> Forecast | None:
+    """The link and times of one forecast product; None for another type of product."""
+    if p.get("type") != "avalancheforecast":
+        return None
+    report = p.get("report") or {}
+    area_id = (p.get("area") or {}).get("id")
+    if not area_id or not p.get("id") or not p.get("url"):
+        raise ValueError(f"product without id, area or url: {str(p)[:120]}")
+    issued, valid = to_utc_z(report.get("dateIssued")), to_utc_z(report.get("validUntil"))
+    if valid <= issued:
+        raise ValueError(f"product {p['id']}: validUntil {valid} is not after dateIssued {issued}")
+    return Forecast(
+        product_id=p["id"], area_id=area_id, date_issued_utc=issued, valid_until_utc=valid,
+        timezone=report.get("timezone"), title=report.get("title") or "", url=p["url"],
+        owner=(p.get("owner") or {}).get("display"),
+    )
+
+
+def parse_products(products: list[dict[str, Any]], errors: list[str] | None = None) -> list[Forecast]:
+    """One :class:`Forecast` per avalanche forecast product. Other product types are skipped.
+
+    With an ``errors`` list, a product we cannot read is described there and the others are kept.
+    Without one, it raises.
+    """
     if not isinstance(products, list):
         raise ValueError("products response is not a list")
     out = []
     for p in products:
-        if p.get("type") != "avalancheforecast":
+        try:
+            forecast = parse_product(p)
+        except (ValueError, TypeError, AttributeError) as exc:
+            if errors is None:
+                raise
+            errors.append(f"forecast product not read: {exc}")
             continue
-        report = p.get("report") or {}
-        area_id = (p.get("area") or {}).get("id")
-        if not area_id or not p.get("id") or not p.get("url"):
-            raise ValueError(f"product without id, area or url: {str(p)[:120]}")
-        issued, valid = to_utc_z(report.get("dateIssued")), to_utc_z(report.get("validUntil"))
-        if valid <= issued:
-            raise ValueError(f"product {p['id']}: validUntil {valid} is not after dateIssued {issued}")
-        out.append(Forecast(
-            product_id=p["id"], area_id=area_id, date_issued_utc=issued, valid_until_utc=valid,
-            timezone=report.get("timezone"), title=report.get("title") or "", url=p["url"],
-            owner=(p.get("owner") or {}).get("display"),
-        ))
+        if forecast is not None:
+            out.append(forecast)
     return out
 
 
@@ -125,12 +142,13 @@ def collect(
 
 def _collect(conn: sqlite3.Connection, fetch: Fetch, raw_dir: Path, now: datetime | None, report: Report) -> Report:
     now = now or datetime.now(UTC)
-    stamp = now.astimezone(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
+    stamp = to_text(now)
     areas = fetch_and_save(fetch, AREAS_URL, "areas", raw_dir, now)
     meta = fetch_and_save(fetch, METADATA_URL, "metadata", raw_dir, now)
     products = fetch_and_save(fetch, PRODUCTS_URL, "products", raw_dir, now)
     report.areas = ar.store_areas(conn, areas.data, ar.area_titles(meta.data), str(areas.raw_path), stamp)
-    report.forecasts = store_forecasts(conn, parse_products(products.data), str(products.raw_path), stamp)
+    report.forecasts = store_forecasts(conn, parse_products(products.data, report.errors), str(products.raw_path),
+                                       stamp)
     report.rows_written += report.areas + report.forecasts
     report.peaks = ar.map_peaks(conn, stamp)
     outside = [p for p, a in report.peaks.items() if a is None]

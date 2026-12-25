@@ -7,6 +7,7 @@ import math
 import pytest
 
 from mountain_software.exposure import index as ex
+from mountain_software.geo import angular_difference_deg
 
 T0 = datetime(2026, 10, 16, 0, tzinfo=UTC)
 P = ex.ExposureParams()
@@ -81,7 +82,7 @@ def test_blend_weight_and_vector_mix():
     w = ex.HourlyWeather(T0, None, None, 0.0, "single_run", T0, speed_10m=10.0, from_10m=350.0,
                          speed_700=10.0, from_700=10.0, z_700_m=3000.0)
     mid = ex.blend_for_height([w], 2500.0, 2000.0)[0]
-    assert ex.angular_difference_deg(mid.wind_from_deg, 0.0) < 1e-6  # not 180
+    assert angular_difference_deg(mid.wind_from_deg, 0.0) < 1e-6  # not 180
     assert mid.wind_speed_kmh == pytest.approx(10 * math.cos(math.radians(10)))
     top = ex.blend_for_height([w], 3200.0, 2000.0)[0]
     assert top.wind_speed_kmh == pytest.approx(10.0) and top.wind_from_deg == pytest.approx(10.0)

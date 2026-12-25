@@ -20,13 +20,14 @@ from __future__ import annotations
 import re
 import sqlite3
 from dataclasses import dataclass
-from datetime import UTC, date, datetime, timedelta
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
-from . import facts as fx
 from . import store as st
-from .polite import Disallowed, PoliteFetcher
-from .store import CrawlReport
+from .crawl import PageToRead, fetch_list, read_reports
+from .page import MONTHS, SHORT_MONTHS, html_text, iso_date, map_point
+from .polite import PoliteFetcher
+from .store import CrawlReport, ReportMeta
 
 SOURCE_ID = "web_explor8ion"
 BASE = "https://explor8ion.com"
@@ -34,9 +35,6 @@ LIST_URL = BASE + "/trips/"
 PARSER_VERSION = "explor8ion-parser-v1"
 AUTHOR = "Vern Dewit"
 RECENT_DAYS = 60
-MONTHS = {m: i for i, m in enumerate(["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"], 1)}
-LONG_MONTHS = {m: i for i, m in enumerate(["January", "February", "March", "April", "May", "June", "July", "August",
-                                            "September", "October", "November", "December"], 1)}
 
 
 @dataclass
@@ -64,12 +62,9 @@ class Trip:
 def _short_date(year: int, where: str) -> tuple[str | None, str]:
     """'Oct 31, Rundle Peaks, Kananaskis Country' in the 2026 section -> ('2026-10-31', 'Rundle Peaks, ...')."""
     m = re.match(r"^([A-Z][a-z]{2}) (\d{1,2})\b[^,]*,\s*(.*)$", where)
-    if not m or m.group(1) not in MONTHS:
-        return None, where
-    try:
-        return date(year, MONTHS[m.group(1)], int(m.group(2))).isoformat(), m.group(3).strip()
-    except ValueError:
-        return None, m.group(3).strip()
+    if not m or m.group(1) not in SHORT_MONTHS:
+        return None, where  # no date in front: the whole line is the place
+    return iso_date(year, SHORT_MONTHS[m.group(1)], m.group(2)), m.group(3).strip()
 
 
 def parse_list(page: str) -> list[TripEntry]:
@@ -84,111 +79,88 @@ def parse_list(page: str) -> list[TripEntry]:
             if slug in seen:
                 continue
             seen.add(slug)
-            when, place = _short_date(year, st.html_text(item.group(3)))
-            out.append(TripEntry(slug, f"{BASE}/trips/{slug}/", st.html_text(item.group(2)), when, place))
+            when, place = _short_date(year, html_text(item.group(3)))
+            out.append(TripEntry(slug, f"{BASE}/trips/{slug}/", html_text(item.group(2)), when, place))
     return out
 
 
 def _meta(page: str, key: str) -> str:
     m = re.search(r'data-pagefind-meta="' + key + r':([^"]*)"', page)
-    return st.html_text(m.group(1)) if m else ""
+    return html_text(m.group(1)) if m else ""
 
 
 def _long_date(s: str) -> str | None:
+    """'December 2, 2026' -> '2026-12-02'; None when there is no date or no such day."""
     m = re.search(r"\b([A-Z][a-z]+) (\d{1,2}),? (\d{4})\b", s or "")
-    if not m or m.group(1) not in LONG_MONTHS:
-        return None
-    try:
-        return date(int(m.group(3)), LONG_MONTHS[m.group(1)], int(m.group(2))).isoformat()
-    except ValueError:
-        return None
+    return iso_date(m.group(3), MONTHS.get(m.group(1)), m.group(2)) if m else None
 
 
 def parse_trip(page: str, url: str) -> Trip:
-    art = re.search(r"<article data-pagefind-body>(.*?)</article>", page, re.S)
+    """One trip page. The article and its title are required; any other part may be missing."""
+    article = re.search(r"<article data-pagefind-body>(.*?)</article>", page, re.S)
     h1 = re.search(r"<h1>(.*?)</h1>", page, re.S)
-    if not art or not h1:
+    if not article or not h1:
         raise ValueError(f"{url}: not a trip page (no article or title)")
     slug = re.search(r"/trips/([^/]+)/?$", url)
-    prose = re.search(r'<div class="prose">(.*)', art.group(1), re.S)
-    gaia = re.search(r'gaiagps\.com/map/\?loc=[\d.]+/(-?[\d.]+)/(-?[\d.]+)', art.group(1))
-    lat = lon = None
-    if gaia:
-        lon, lat = float(gaia.group(1)), float(gaia.group(2))
-        if not (-90 <= lat <= 90 and -180 <= lon <= 180):
-            lat = lon = None
+    prose = re.search(r'<div class="prose">(.*)', article.group(1), re.S)
+    gaia = re.search(r"gaiagps\.com/map/\?loc=[\d.]+/(-?[\d.]+)/(-?[\d.]+)", article.group(1))
+    lat, lon = map_point(gaia.group(2), gaia.group(1)) if gaia else (None, None)  # Gaia writes lon/lat
     return Trip(
-        slug=slug.group(1) if slug else url, url=url, title=st.html_text(h1.group(1)),
-        observed_date=_long_date(_meta(page, "when")), place=_meta(page, "place"), activity=_meta(page, "activity"),
-        lat=lat, lon=lon, text=st.html_text(prose.group(1)) if prose else "",
+        slug=slug.group(1) if slug else url,
+        url=url,
+        title=html_text(h1.group(1)),
+        observed_date=_long_date(_meta(page, "when")),
+        place=_meta(page, "place"),
+        activity=_meta(page, "activity"),
+        lat=lat,
+        lon=lon,
+        text=html_text(prose.group(1)) if prose else "",
     )
 
 
-def store(conn: sqlite3.Connection, trip: Trip, refs: list[fx.PeakRef], now: datetime) -> int:
-    meta = st.ReportMeta(url=trip.url, key=trip.slug, title=trip.title, kind=trip.activity, location=trip.place,
-                         author=AUTHOR, published_date=None, observed_date=trip.observed_date,
-                         lat=trip.lat, lon=trip.lon, text=trip.text)
-    return st.store_report(conn, SOURCE_ID, PARSER_VERSION, meta, refs, now)
+def _report_meta(t: Trip, key: str, listed_date: str | None, listed_place: str) -> ReportMeta:
+    """What we store of a trip. Where the page has no date or place, the list's values stand in."""
+    return ReportMeta(url=t.url, key=key, title=t.title, kind=t.activity, location=t.place or listed_place, author=AUTHOR,
+                      published_date=None, observed_date=t.observed_date or listed_date, lat=t.lat, lon=t.lon, text=t.text)
 
 
-def reparse(conn: sqlite3.Connection, raw_dir: Path) -> CrawlReport:
-    """Facts again from the cached pages (after a rule change); no request is made."""
-    def rebuild(page: str, row) -> st.ReportMeta:
-        t = parse_trip(page, row["url"])
-        return st.ReportMeta(url=row["url"], key=row["report_key"], title=t.title, kind=t.activity,
-                             location=t.place or row["location_text"], author=AUTHOR, published_date=None,
-                             observed_date=t.observed_date or row["observed_date"], lat=t.lat, lon=t.lon, text=t.text)
-    return st.reparse(conn, SOURCE_ID, raw_dir, rebuild)
+def trips_to_read(entries: list[TripEntry], known: set[str], cutoff: str, history: int = 0) -> tuple[list[TripEntry], int]:
+    """Unread trips dated ``cutoff`` or later, then ``history`` older ones; and how many stay unread."""
+    unseen = [e for e in entries if e.slug not in known]
+    recent = [e for e in unseen if e.observed_date and e.observed_date >= cutoff]
+    older = [e for e in unseen if e not in recent][:max(0, history)]
+    return recent + older, len(unseen) - len(recent) - len(older)
 
 
 def crawl(conn: sqlite3.Connection, fetcher: PoliteFetcher, raw_dir: Path, now: datetime | None = None,
           history: int = 0, report: CrawlReport | None = None, recent_days: int = RECENT_DAYS) -> CrawlReport:
     """Trips from the last ``recent_days`` not yet stored, then up to ``history`` older ones."""
     now = now or datetime.now(UTC)
-    rep_out = report if report is not None else CrawlReport()
-    refs = fx.peak_refs(conn)
-    known = st.known_keys(conn, SOURCE_ID)
+    report = report if report is not None else CrawlReport()
     raw_dir = raw_dir / SOURCE_ID
-    with conn:
-        status, page = st.fetch_logged(conn, fetcher, SOURCE_ID, LIST_URL, raw_dir, f"list-{now:%Y%m%dT%H%M}")
-    rep_out.pages += 1
-    if status != 200:
-        rep_out.errors.append(f"trip list: HTTP {status}")
-        return rep_out
+    page = fetch_list(conn, fetcher, SOURCE_ID, LIST_URL, raw_dir, now, report, "trip list")
+    if page is None:
+        return report
     entries = parse_list(page)
     if not entries:
-        rep_out.errors.append("trip list: no trips found (page layout changed?)")
-        return rep_out
+        report.errors.append("trip list: no trips found (page layout changed?)")
+        return report
     cutoff = (now - timedelta(days=recent_days)).date().isoformat()
-    unseen = [e for e in entries if e.slug not in known]
-    recent = [e for e in unseen if e.observed_date and e.observed_date >= cutoff]
-    picked = {e.slug for e in recent}
-    older = [e for e in unseen if e.slug not in picked][:max(0, history)]
-    for e in recent + older:
-        try:
-            with conn:
-                status, page = st.fetch_logged(conn, fetcher, SOURCE_ID, e.url, raw_dir, e.slug)
-                rep_out.pages += 1
-                if status in (403, 404, 410):
-                    continue
-                if status != 200:
-                    rep_out.errors.append(f"{e.url}: HTTP {status}")
-                    continue
-                trip = parse_trip(page, e.url)
-                if trip.observed_date is None:
-                    trip.observed_date = e.observed_date
-                if not trip.place:
-                    trip.place = e.place
-                n = store(conn, trip, refs, now)
-                rep_out.reports_new += 1
-                rep_out.facts += n
-                rep_out.rows_written += 1 + n
-        except Disallowed as exc:
-            rep_out.errors.append(str(exc))
-            break
-        except Exception as exc:  # noqa: BLE001 - one bad page never stops the crawl
-            rep_out.errors.append(f"{e.url}: {type(exc).__name__}: {exc}")
-    left = len(unseen) - len(recent) - len(older)
-    rep_out.notes.append(f"{rep_out.reports_new} new trips, {rep_out.facts} facts, {rep_out.pages} pages, "
-                         f"{fetcher.requests} requests; {left} older trips not read yet (use --history N)")
-    return rep_out
+    trips, left = trips_to_read(entries, st.known_keys(conn, SOURCE_ID), cutoff, history)
+    listed = {e.slug: e for e in trips}
+
+    def parse(text: str, wanted: PageToRead) -> ReportMeta:
+        entry = listed[wanted.key]
+        return _report_meta(parse_trip(text, wanted.url), entry.slug, entry.observed_date, entry.place)
+
+    pages = [PageToRead(e.slug, e.url) for e in trips]
+    read_reports(conn, fetcher, SOURCE_ID, PARSER_VERSION, pages, parse, raw_dir, now, report)
+    report.notes.append(f"{report.reports_new} new trips, {report.facts} facts, {report.pages} pages, "
+                        f"{fetcher.requests} requests; {left} older trips not read yet (use --history N)")
+    return report
+
+
+def reparse(conn: sqlite3.Connection, raw_dir: Path) -> CrawlReport:
+    """Facts again from the cached pages (after a rule change); no request is made."""
+    return st.reparse(conn, SOURCE_ID, raw_dir, lambda page, row: _report_meta(
+        parse_trip(page, row["url"]), row["report_key"], row["observed_date"], row["location_text"]))

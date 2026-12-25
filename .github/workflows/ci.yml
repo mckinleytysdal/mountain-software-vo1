@@ -1,12 +1,22 @@
-name: tests
+name: ci
 
 on:
   push:
     branches: [main]
   pull_request:
 
+permissions:
+  contents: read
+
 jobs:
-  pytest:
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+      - run: uvx ruff@0.17.8 check # rules: [tool.ruff] in pyproject.toml
+
+  tests:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4

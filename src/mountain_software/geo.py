@@ -86,3 +86,12 @@ def angular_difference_deg(a: float, b: float) -> float:
     """
     d = abs(a - b) % 360.0
     return 360.0 - d if d > 180.0 else d
+
+
+def wind_to_uv(speed: float, wind_from_deg: float) -> tuple[float, float]:
+    """East and north components of a wind given as speed and the direction it blows FROM.
+
+    Winds are averaged as components, so 350 and 10 degrees meet at 0 (north) and not at 180.
+    """
+    r = math.radians(wind_from_deg)
+    return -speed * math.sin(r), -speed * math.cos(r)

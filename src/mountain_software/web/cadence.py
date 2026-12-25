@@ -13,7 +13,9 @@ from __future__ import annotations
 
 import sqlite3
 from dataclasses import dataclass
-from datetime import UTC, datetime, timedelta
+from datetime import datetime, timedelta
+
+from ..times import from_text, to_text
 
 METHOD_VERSION = "web-cadence-v1"
 CALM_HOURS = 24
@@ -30,14 +32,6 @@ class Cadence:
     reason: str
 
 
-def _stamp(t: datetime) -> str:
-    return t.astimezone(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
-
-
-def _parse(s: str) -> datetime:
-    return datetime.fromisoformat(s.replace("Z", "+00:00"))
-
-
 def storm_signal(conn: sqlite3.Connection, now: datetime) -> tuple[float | None, float | None]:
     """(largest 24 h snowfall in one cell, strongest 700 hPa wind) from each cell's newest run, not older than 3 days
     (a run looks 2 days ahead, so an older one says nothing about the next 24 h)."""
@@ -50,7 +44,7 @@ def storm_signal(conn: sqlite3.Connection, now: datetime) -> tuple[float | None,
                FROM forecast_snapshots f JOIN latest l ON l.cell_id = f.cell_id AND l.issue = f.issue_time_utc
                WHERE f.model = ? AND f.valid_time_utc > ? AND f.valid_time_utc <= ?
                GROUP BY f.cell_id)""",
-        (MODEL, _stamp(now - timedelta(days=3)), MODEL, _stamp(now), _stamp(now + timedelta(hours=24))),
+        (MODEL, to_text(now - timedelta(days=3)), MODEL, to_text(now), to_text(now + timedelta(hours=24))),
     ).fetchone()
     return (row[0], row[1]) if row else (None, None)
 
@@ -71,7 +65,7 @@ def cadence(conn: sqlite3.Connection, now: datetime) -> Cadence:
 
 def last_run(conn: sqlite3.Connection, source_id: str) -> datetime | None:
     row = conn.execute("SELECT MAX(finished_utc) FROM source_runs WHERE source_id = ?", (source_id,)).fetchone()
-    return _parse(row[0]) if row and row[0] else None
+    return from_text(row[0]) if row and row[0] else None
 
 
 def due(conn: sqlite3.Connection, source_id: str, now: datetime) -> tuple[bool, str]:

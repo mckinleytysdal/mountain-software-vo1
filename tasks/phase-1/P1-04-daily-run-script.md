@@ -9,7 +9,7 @@ One command that runs every collector in order and logs results, ready for Windo
 ## Context (read before starting)
 
 - `docs/minipc-setup.md` describes a systemd timer for Linux.
-- McKinley's PC runs Windows; uv is at `C:\Users\mckin\.uv\bin`.
+- McKinley's PC runs Windows; uv is at `%USERPROFILE%\.uv\bin`, which may not be on PATH.
 
 ## Steps
 

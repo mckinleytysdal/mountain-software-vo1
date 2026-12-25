@@ -7,13 +7,13 @@ import pytest
 from mountain_software import cli
 
 
-@pytest.mark.parametrize("command,entry,job_id", [
-    (["daily"], "cmd_daily", "mountain-daily"),
-    (["extract", "llm"], "cmd_extract_llm", "mountain-extract"),
-    (["weather", "backfill"], "cmd_weather_backfill", "mountain-backfill"),
-    (["terrain", "compute"], "cmd_terrain_compute", "mountain-terrain"),
+@pytest.mark.parametrize("command,group,entry,job_id", [
+    (["daily"], cli.service, "cmd_daily", "mountain-daily"),
+    (["extract", "llm"], cli.reports, "cmd_extract_llm", "mountain-extract"),
+    (["weather", "backfill"], cli.weather, "cmd_weather_backfill", "mountain-backfill"),
+    (["terrain", "compute"], cli.ground, "cmd_terrain_compute", "mountain-terrain"),
 ])
-def test_batch_commands(monkeypatch, command, entry, job_id):
+def test_batch_commands(monkeypatch, command, group, entry, job_id):
     events = []
 
     @contextmanager
@@ -28,7 +28,7 @@ def test_batch_commands(monkeypatch, command, entry, job_id):
         return 1
 
     monkeypatch.setattr(cli, "batch", stub)
-    monkeypatch.setattr(cli, entry, process)
+    monkeypatch.setattr(group, entry, process)
     monkeypatch.setattr(sys, "argv", ["mountain", *command])
     assert cli.main() == 1
     assert events == [job_id, True, True]

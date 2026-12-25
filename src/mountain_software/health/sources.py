@@ -18,11 +18,9 @@ from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from typing import Any
 
+from ..times import to_text
+
 STATUSES = ("ok", "partial", "failed")
-
-
-def _stamp(when: datetime) -> str:
-    return when.astimezone(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
 @dataclass
@@ -80,7 +78,7 @@ def _write(conn: sqlite3.Connection, run: RunLog, status: str, message: str, fin
         cur = conn.execute(
             """INSERT INTO source_runs (source_id, started_utc, finished_utc, rows_written, status, message)
                VALUES (?, ?, ?, ?, ?, ?)""",
-            (run.source_id, _stamp(run.started), _stamp(finished), run.rows_written, status, message or None),
+            (run.source_id, to_text(run.started), to_text(finished), run.rows_written, status, message or None),
         )
     return int(cur.lastrowid)
 

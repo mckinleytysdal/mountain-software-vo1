@@ -17,7 +17,7 @@ from mountain_software import cli
 from mountain_software.avcan import min as mn
 from mountain_software.avcan.client import AvcanError
 from mountain_software.labels import candidates as lc
-from mountain_software.routes import DEFAULT_MANIFEST, load_all
+from mountain_software.routes import load_all
 
 NOW = datetime(2026, 12, 18, 1, tzinfo=UTC)
 DEC = (date(2025, 12, 1), date(2025, 12, 31))

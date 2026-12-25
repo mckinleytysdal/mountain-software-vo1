@@ -1070,3 +1070,21 @@ his. Open routes: pasting a post he is reading (`mountain capture`, D83), and Me
 which is for researchers at a university and needs an application. SpotWX's terms forbid scraping
 without permission but offer API access on request; Mountain-Forecast allows personal reference only.
 Both are linked from the peak pages, and the same kind of data comes from ECCC and Open-Meteo.
+
+**D93. Audit and hardening pass (2026-12-25).** McKinley asked for a cleanup that keeps behaviour. Scores,
+summaries, parsed web pages and forecasts of the old and new code were compared on a copy of the real database
+and are identical, so no method version changed. *No time decay was added.* The request named "time-decay
+scoring"; D76 left it for later, and that stands. What exists (72 h window, 72 h fresh snow, 3 h publication
+lag) got tests at its edges. *Bad input.* One malformed MIN report, forecast, station hour or model location
+used to end or empty a whole run; now it costs one record and one error line. Website refusals and unreadable
+pages are now in `web_fetches`; before, the log row was rolled back with the failure. Short server trouble is
+tried again. *Times.* An as-of time in another zone was read as if it were UTC, which moved the window by hours;
+it is now converted, and a time without a zone is refused. Settings the formulas cannot use (threshold 0,
+window 0) are refused by name. *Database.* Six programs opening a new file at once all failed; each schema step
+now takes the write lock and checks the version again inside it. Migration 23 adds triggers, because SQLite
+cannot add a CHECK to an existing table without rebuilding it. Its index starts with `issue_time_utc` on
+purpose: one starting with `product` made the scoring query 40 times slower (8 ms to 320 ms). It adds about
+60 MB to a 455 MB file and takes about 5 s once. *Layout.* `cli.py` became a package, the schema moved to `schema.py`,
+and `exposure/index.py` was split into weather, methods and running. No new dependency. CI (`ci.yml`, before: `tests.yml`) now also
+runs `ruff check` with rules that find mistakes only, no style rules. Ruff runs through `uvx` at a pinned version,
+so it is not a project dependency.

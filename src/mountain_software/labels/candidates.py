@@ -8,6 +8,7 @@ no duplicates and loses no decisions.
 from __future__ import annotations
 
 import json
+import logging
 import sqlite3
 from collections import Counter
 from dataclasses import dataclass, field
@@ -15,21 +16,31 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 from ..observations.schema import WIND_EFFECTS
+from ..times import to_text
 from . import match as mt
 from . import rules as rl
 
 STATUSES = ("todo", "accepted", "rejected")
 
+log = logging.getLogger(__name__)
+
 
 def _now(now: datetime | None = None) -> str:
-    return (now or datetime.now(UTC)).astimezone(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
+    return to_text(now or datetime.now(UTC))
 
 
 def report_text(raw_path: str | None) -> str | None:
-    """The free text of a report (title excluded), from its git-ignored raw detail file. None if the file is gone."""
+    """The free text of a report (title excluded), from its git-ignored raw detail file. None if the file is gone
+    or damaged."""
     if not raw_path or not Path(raw_path).exists():
         return None
-    detail = json.loads(Path(raw_path).read_text(encoding="utf-8"))
+    try:
+        detail = json.loads(Path(raw_path).read_bytes())
+    except ValueError as exc:
+        log.warning("%s: damaged raw report (%s); collect MIN reports with --refresh to replace it", raw_path, exc)
+        return None
+    if not isinstance(detail, dict):
+        return None
     parts = [detail["comments"]] if isinstance(detail.get("comments"), str) else []  # data schema 3
     for ob in (detail.get("observations") or {}).values():
         if isinstance(ob, dict) and isinstance(ob.get("comment"), str):

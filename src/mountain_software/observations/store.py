@@ -8,13 +8,14 @@ from dataclasses import asdict
 from datetime import UTC, datetime
 
 from ..geo import haversine_m
+from ..times import to_text
 from .schema import Observation
 
 MAX_LINK_DISTANCE_M = 300.0
 
 
 def _iso(dt: datetime | None) -> str | None:
-    return None if dt is None else dt.astimezone(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
+    return None if dt is None else to_text(dt)
 
 
 def nearest_route_point(conn: sqlite3.Connection, lat: float, lon: float, route_id: str | None = None):

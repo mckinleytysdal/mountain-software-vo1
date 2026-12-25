@@ -26,6 +26,8 @@ from typing import Any
 import numpy as np
 
 from ..geo import angular_difference_deg
+from ..net import with_retry
+from ..times import from_text, to_text
 from ..weather import collector as col
 from ..weather import openmeteo as om
 
@@ -47,18 +49,51 @@ COLLECT_DAYS = 7
 def _fetch_json(url: str, params: dict[str, Any] | None = None, timeout_s: float = 60.0) -> Any:
     import requests
 
-    r = requests.get(url, params=params, timeout=timeout_s, headers={"User-Agent": "mountain-software research"})
-    r.raise_for_status()
-    return r.json()
+    def call() -> Any:
+        r = requests.get(url, params=params, timeout=timeout_s, headers={"User-Agent": "mountain-software research"})
+        r.raise_for_status()
+        return r.json()
+
+    return with_retry(call, url)
 
 
 def station_metadata(fetch_json: Callable[..., Any] = _fetch_json) -> dict[int, dict]:
-    return {s["stationId"]: s for s in fetch_json(f"{AVCAN_BASE}/stations")}
+    """Every station the network lists, by its id."""
+    return {s["stationId"]: s for s in fetch_json(f"{AVCAN_BASE}/stations") if s.get("stationId") is not None}
 
 
 def parse_measurement_time(text: str) -> datetime:
     """AvCan times look like '2026-11-08T03:00:00Z' (UTC)."""
-    return datetime.strptime(text, "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=UTC)
+    return from_text(text)
+
+
+# API field -> station_obs column, in the order the rows are written.
+MEASURED = {
+    "airTempAvg": "air_temp_c", "windSpeedAvg": "wind_speed_kmh", "windDirAvg": "wind_from_deg",
+    "windSpeedGust": "wind_gust_kmh", "relativeHumidity": "rel_humidity", "snowHeight": "snow_height_cm",
+}
+
+
+def _number(m: dict, key: str) -> float | int | None:
+    """A measured value; None when the sensor gave none. SQLite would store text like 'n/a' as it is."""
+    v = m.get(key)
+    if v is None or (isinstance(v, (int, float)) and not isinstance(v, bool)):
+        return v
+    raise ValueError(f"{key} is not a number: {v!r}")
+
+
+def parse_measurements(station_id: int, body: Any) -> tuple[list[tuple], list[str]]:
+    """Database rows from one response, and what was wrong with the hours that could not be read."""
+    if not isinstance(body, list):
+        raise ValueError(f"expected a list of measurements, got {type(body).__name__}")
+    rows, bad = [], []
+    for m in body:
+        try:
+            t = parse_measurement_time(m["measurementDateTime"])
+            rows.append((station_id, to_text(t), *(_number(m, key) for key in MEASURED)))
+        except (ValueError, KeyError, TypeError) as exc:
+            bad.append(f"{type(exc).__name__}: {exc}")
+    return rows, bad
 
 
 def store_station(conn: sqlite3.Connection, meta: dict) -> None:
@@ -81,8 +116,12 @@ def fetch_measurements(
     raw_dir: Path = Path("data/raw"),
     fetch_json: Callable[..., Any] = _fetch_json,
     sleep: Callable[[float], None] = time.sleep,
+    errors: list[str] | None = None,
 ) -> int:
-    """Download hourly measurements in chunks of up to 31 days and upsert them."""
+    """Download hourly measurements in chunks of up to 31 days and upsert them.
+
+    An hour that cannot be read is left out and described in ``errors``.
+    """
     n = 0
     day = start
     while day <= end:
@@ -92,13 +131,9 @@ def fetch_measurements(
         folder = raw_dir / "avcan" / str(station_id)
         folder.mkdir(parents=True, exist_ok=True)
         (folder / f"{day.isoformat()}_{chunk_end.isoformat()}.json").write_text(json.dumps(body), encoding="utf-8")
-        rows = []
-        for m in body:
-            t = parse_measurement_time(m["measurementDateTime"])
-            rows.append((
-                station_id, t.strftime("%Y-%m-%dT%H:%M:%SZ"), m.get("airTempAvg"), m.get("windSpeedAvg"),
-                m.get("windDirAvg"), m.get("windSpeedGust"), m.get("relativeHumidity"), m.get("snowHeight"),
-            ))
+        rows, bad = parse_measurements(station_id, body)
+        if bad and errors is not None:
+            errors.append(f"station {station_id}: {len(bad)} of {len(body)} measurements not read, first: {bad[0]}")
         with conn:
             conn.executemany(
                 """INSERT INTO station_obs (station_id, valid_time_utc, air_temp_c, wind_speed_kmh, wind_from_deg,
@@ -162,7 +197,8 @@ def _collect(conn, fetch_json, days, now, raw_dir, sleep, report: Report) -> Rep
             continue
         try:
             store_station(conn, meta[sid])
-            report.rows_written += fetch_measurements(conn, sid, start, end, raw_dir, fetch_json, sleep)
+            report.rows_written += fetch_measurements(conn, sid, start, end, raw_dir, fetch_json, sleep,
+                                                        report.errors)
             report.stations += 1
         except Exception as exc:  # one station down never stops the others
             report.errors.append(f"station {sid} ({s['name']}): {type(exc).__name__}: {exc}")
@@ -171,7 +207,7 @@ def _collect(conn, fetch_json, days, now, raw_dir, sleep, report: Report) -> Rep
 
 def freshness(conn: sqlite3.Connection, now_utc: datetime) -> list[dict]:
     """Newest measurement per chosen station, with its age in hours and the rows of the last 7 days."""
-    since = (now_utc - timedelta(days=COLLECT_DAYS)).strftime("%Y-%m-%dT%H:%M:%SZ")
+    since = to_text(now_utc - timedelta(days=COLLECT_DAYS))
     out = []
     for s in STATIONS:
         newest, recent = conn.execute(

@@ -129,8 +129,8 @@ def test_only_the_approved_module_creates_a_schedule():
     files = list((ROOT / "src").rglob("*.py")) + list((ROOT / "scripts").glob("*"))
     hits = [str(f.relative_to(ROOT)) for f in files if f.is_file() and SCHEDULER_CALLS.search(f.read_text(encoding="utf-8"))]
     assert [Path(h).as_posix() for h in hits] == ["src/mountain_software/service/autostart.py"]
-    callers = [f.name for f in files if f.is_file() and "autostart.on(" in f.read_text(encoding="utf-8")]
-    assert callers == ["cli.py"]
+    callers = [f.relative_to(ROOT).as_posix() for f in files if f.is_file() and "autostart.on(" in f.read_text(encoding="utf-8")]
+    assert callers == ["src/mountain_software/cli/service.py"]
 
 
 def test_daily_script_logs_to_the_ignored_folder():

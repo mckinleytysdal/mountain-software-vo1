@@ -9,10 +9,13 @@ Rules, all tested offline with a fake transport:
   (``Crawl-delay``). Never under 5 s.
 - The User-Agent names the project and links to it.
 - A disallowed URL raises :class:`Disallowed`; nothing is requested.
+- A page that fails for a moment (network error, 502, 503, 504) is tried once more, after the same
+  wait as any other request. A 403, 404 or 429 is an answer and is never asked again.
 """
 
 from __future__ import annotations
 
+import logging
 import time
 import urllib.error
 import urllib.request
@@ -21,11 +24,16 @@ from collections.abc import Callable
 from dataclasses import dataclass, field
 from urllib.parse import urlsplit
 
+from ..net import is_transient
 from .registry import MIN_DELAY_S
 
 USER_AGENT = "mountain-software/0.1 (research; +https://github.com/mckinleytysdal/mountain-software-vo1)"
 AGENT_TOKEN = "mountain-software"
 TIMEOUT_S = 60
+TRIES = 2
+BUSY = (502, 503, 504)  # the server is there but cannot answer now
+
+log = logging.getLogger(__name__)
 
 # transport(url, headers) -> (http_status, body bytes). Raises on network failure.
 Transport = Callable[[str, dict], tuple[int, bytes]]
@@ -99,14 +107,25 @@ class PoliteFetcher:
         return host.robots is not None and host.robots.can_fetch(AGENT_TOKEN, url)
 
     def get(self, url: str) -> tuple[int, bytes]:
+        """(HTTP status, body), after asking robots.txt and waiting for this host's turn."""
         host = self._host(url)
         if host.robots is None:
             raise Disallowed(f"robots.txt for {url} could not be read; host skipped this run")
         if not host.robots.can_fetch(AGENT_TOKEN, url):
             raise Disallowed(f"robots.txt disallows {url}")
-        self._wait(host)
-        try:
-            return self.transport(url, {"User-Agent": self.user_agent})
-        finally:
-            self.requests += 1
-            host.last = self.clock()
+        for left in reversed(range(TRIES)):
+            self._wait(host)
+            try:
+                status, body = self.transport(url, {"User-Agent": self.user_agent})
+            except Exception as exc:
+                if not left or not is_transient(exc):
+                    raise
+                log.warning("%s: %s: %s; trying once more", url, type(exc).__name__, exc)
+                continue
+            finally:
+                self.requests += 1
+                host.last = self.clock()
+            if status not in BUSY or not left:
+                return status, body
+            log.warning("%s: HTTP %d; trying once more", url, status)
+        raise AssertionError("unreachable")

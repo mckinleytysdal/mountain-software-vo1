@@ -22,9 +22,10 @@ from __future__ import annotations
 import math
 import sqlite3
 from dataclasses import asdict, dataclass, field
-from datetime import UTC, datetime, timedelta
+from datetime import datetime, timedelta
 
 from ..exposure.index import ExposureParams, HourlyWeather, best_available_weather
+from ..times import as_utc, from_text, to_text
 
 METHOD_VERSION = "conditions-summary-v2"  # v2: summit temperature above 700 hPa (D74), summit-grid runs (D73)
 FMT = "%Y-%m-%dT%H:%M:%SZ"
@@ -214,18 +215,11 @@ def _official(conn: sqlite3.Connection, peak_id: str, as_of: str) -> dict | None
             "valid_at_as_of": bool(row[2] and row[2] > as_of)}
 
 
-def summarise(conn: sqlite3.Connection, peak_id: str, as_of: datetime, params: ExposureParams | None = None) -> ConditionsSummary:
-    if as_of.tzinfo is None:
-        raise ValueError("as_of needs a time zone (use UTC)")
-    p = params or ExposureParams()
-    as_of = as_of.astimezone(UTC)
-    stamp = as_of.strftime(FMT)
-    if conn.execute("SELECT 1 FROM peaks WHERE peak_id = ?", (peak_id,)).fetchone() is None:
-        raise ValueError(f"unknown peak {peak_id!r}")
-    s = ConditionsSummary(peak_id=peak_id, as_of_utc=stamp, transport_threshold_kmh=p.transport_threshold_kmh)
-    s.cell_id, z_cell, s.summit_elev_m, s.cell_source = _peak_cell(conn, peak_id, p.model)
+# summarise() below is a list of steps. Each step fills its own fields and says what is missing as a caveat.
 
-    s.official_forecast = _official(conn, peak_id, stamp)
+
+def _add_official(s: ConditionsSummary, conn: sqlite3.Connection) -> None:
+    s.official_forecast = _official(conn, s.peak_id, s.as_of_utc)
     if s.official_forecast is None:
         n_areas = conn.execute("SELECT COUNT(*) FROM avcan_areas").fetchone()[0]
         if n_areas == 0:
@@ -238,72 +232,101 @@ def summarise(conn: sqlite3.Connection, peak_id: str, as_of: datetime, params: E
     elif not s.official_forecast["valid_at_as_of"]:
         s.caveats.append("the newest stored official forecast had expired by this time")
 
-    s.exposure_run, s.top_points = _exposure(conn, peak_id, stamp)
-    s.summit_run, s.summit_points = _summit_exposure(conn, peak_id, stamp)
-    if s.exposure_run is None and s.summit_run is None:
-        s.caveats.append("no stored exposure run (B0 and M1) for this peak's routes ending by this time")
-    elif s.exposure_run is None:
-        lag_h = (as_of - datetime.strptime(s.summit_run["as_of_utc"], FMT).replace(tzinfo=UTC)).total_seconds() / 3600
-        if lag_h > STALE_AFTER_HOURS:
-            s.caveats.append(f"the newest summit-grid exposure run is {lag_h / 24:.1f} days older than this time")
-    else:
-        lag_h = (as_of - datetime.strptime(s.exposure_run["as_of_utc"], FMT).replace(tzinfo=UTC)).total_seconds() / 3600
-        if lag_h > STALE_AFTER_HOURS:
-            s.caveats.append(f"the newest exposure run is {lag_h / 24:.1f} days older than this time")
 
-    if s.cell_id is None:
-        s.caveats.append("no weather cell for this peak (run mountain weather cells)")
-        return s
-    if s.cell_source == "highest route point":
-        s.caveats.append("no summit point: weather is from the cell of the highest route point")
-    wx = best_available_weather(conn, s.cell_id, as_of - timedelta(hours=max(SNOW_WINDOWS.values())), as_of, as_of,
-                                True, p.publication_lag_hours, "700hPa")
-    if not wx:
-        s.caveats.append("no weather known by this time for this peak's cell")
-        return s
+def _add_exposure(s: ConditionsSummary, conn: sqlite3.Connection, as_of: datetime) -> None:
+    s.exposure_run, s.top_points = _exposure(conn, s.peak_id, s.as_of_utc)
+    s.summit_run, s.summit_points = _summit_exposure(conn, s.peak_id, s.as_of_utc)
+    run, name = (s.exposure_run, "exposure run") if s.exposure_run else (s.summit_run, "summit-grid exposure run")
+    if run is None:
+        s.caveats.append("no stored exposure run (B0 and M1) for this peak's routes ending by this time")
+        return
+    lag_h = (as_of - from_text(run["as_of_utc"])).total_seconds() / 3600
+    if lag_h > STALE_AFTER_HOURS:
+        s.caveats.append(f"the newest {name} is {lag_h / 24:.1f} days older than this time")
+
+
+def _add_snowfall(s: ConditionsSummary, wx: list[HourlyWeather], as_of: datetime, lag_h: float) -> None:
     for name, hours in SNOW_WINDOWS.items():
         part = [w for w in wx if w.valid_time > as_of - timedelta(hours=hours) and w.snowfall_cm is not None]
         s.snowfall_hours[name] = len(part)
         s.snowfall_cm[name] = round(sum(w.snowfall_cm for w in part), 1) if part else None
-        if (note := gap_note(f"snowfall {name}", [w.valid_time for w in part], as_of, hours, p.publication_lag_hours)):
+        if (note := gap_note(f"snowfall {name}", [w.valid_time for w in part], as_of, hours, lag_h)):
             s.caveats.append(note)
-    recent = [w for w in wx if w.valid_time > as_of - timedelta(hours=WIND_WINDOW_HOURS)]
+
+
+def _add_wind(s: ConditionsSummary, recent: list[HourlyWeather], as_of: datetime, lag_h: float) -> None:
     winds = [w for w in recent if w.wind_speed_kmh is not None]
     s.wind_hours = len(winds)
     if winds:
         speeds = [w.wind_speed_kmh for w in winds]
         s.wind_max_kmh = round(max(speeds), 1)
         s.wind_mean_kmh = round(sum(speeds) / len(speeds), 1)
-        s.hours_above_transport = sum(1 for v in speeds if v > p.transport_threshold_kmh)
-        dirs = [(w.wind_from_deg, w.wind_speed_kmh) for w in winds if w.wind_from_deg is not None]
-        s.wind_prevailing_from_deg, s.wind_direction_agreement = circular_mean_deg([d for d, _ in dirs])
-    if (note := gap_note("ridge-top wind", [w.valid_time for w in winds], as_of, WIND_WINDOW_HOURS,
-                         p.publication_lag_hours)):
+        s.hours_above_transport = sum(1 for v in speeds if v > s.transport_threshold_kmh)
+        s.wind_prevailing_from_deg, s.wind_direction_agreement = circular_mean_deg(
+            [w.wind_from_deg for w in winds if w.wind_from_deg is not None])
+    if (note := gap_note("ridge-top wind", [w.valid_time for w in winds], as_of, WIND_WINDOW_HOURS, lag_h)):
         s.caveats.append(note)
+
+
+def _add_temperature(s: ConditionsSummary, recent: list[HourlyWeather], z_cell: float | None) -> None:
     temps = [t for w in recent if (t := summit_temperature(w, z_cell, s.summit_elev_m)) is not None]
     if temps:
         s.temp_min_c, s.temp_max_c = round(min(temps), 1), round(max(temps), 1)
     else:
         s.caveats.append("no summit-height temperature (needs 2 m and 700 hPa temperature and the summit height)")
-    issued = [w.issue_time for w in wx if w.issue_time is not None]
+
+
+def _add_data_age(s: ConditionsSummary, wx: list[HourlyWeather], as_of: datetime) -> None:
     s.stitched_hours = sum(1 for w in wx if w.product == "historical_stitched")
-    if issued:
-        newest = max(issued)
-        s.newest_run_utc = newest.strftime(FMT)
-        s.data_age_hours = round((as_of - newest).total_seconds() / 3600, 1)
-        if s.data_age_hours > STALE_AFTER_HOURS:
-            s.caveats.append(f"newest model run is {s.data_age_hours:.0f} h old (more than {STALE_AFTER_HOURS:.0f} h)")
-    else:
+    newest = max((w.issue_time for w in wx if w.issue_time is not None), default=None)
+    if newest is None:
         s.caveats.append("only stitched archive weather: issue times unknown, so data age is unknown")
-    if s.stitched_hours and issued:
+        return
+    s.newest_run_utc = to_text(newest)
+    s.data_age_hours = round((as_of - newest).total_seconds() / 3600, 1)
+    if s.data_age_hours > STALE_AFTER_HOURS:
+        s.caveats.append(f"newest model run is {s.data_age_hours:.0f} h old (more than {STALE_AFTER_HOURS:.0f} h)")
+    if s.stitched_hours:
         s.caveats.append(f"{s.stitched_hours} of {len(wx)} hours are stitched archive values (issue time unknown)")
+
+
+def _add_quality_flags(s: ConditionsSummary, conn: sqlite3.Connection, week_start: datetime) -> None:
     flagged = conn.execute(
         """SELECT COUNT(*) FROM forecast_snapshots WHERE cell_id = ? AND quality_flag IS NOT NULL
            AND valid_time_utc > ? AND valid_time_utc <= ?""",
-        (s.cell_id, (as_of - timedelta(hours=max(SNOW_WINDOWS.values()))).strftime(FMT), stamp),
+        (s.cell_id, to_text(week_start), s.as_of_utc),
     ).fetchone()[0]
     if flagged:
         s.caveats.append(f"{flagged} stored weather rows in this week carry a quality flag")
+
+
+def summarise(conn: sqlite3.Connection, peak_id: str, as_of: datetime, params: ExposureParams | None = None) -> ConditionsSummary:
+    """Everything known about one peak at ``as_of``. Gaps become caveats, not errors."""
+    p = params or ExposureParams()
+    as_of = as_utc(as_of)
+    if conn.execute("SELECT 1 FROM peaks WHERE peak_id = ?", (peak_id,)).fetchone() is None:
+        raise ValueError(f"unknown peak {peak_id!r}")
+    s = ConditionsSummary(peak_id=peak_id, as_of_utc=to_text(as_of), transport_threshold_kmh=p.transport_threshold_kmh)
+    s.cell_id, z_cell, s.summit_elev_m, s.cell_source = _peak_cell(conn, peak_id, p.model)
+    _add_official(s, conn)
+    _add_exposure(s, conn, as_of)
+
+    if s.cell_id is None:
+        s.caveats.append("no weather cell for this peak (run mountain weather cells)")
+        return s
+    if s.cell_source == "highest route point":
+        s.caveats.append("no summit point: weather is from the cell of the highest route point")
+    week_start = as_of - timedelta(hours=max(SNOW_WINDOWS.values()))
+    wx = best_available_weather(conn, s.cell_id, week_start, as_of, as_of, True, p.publication_lag_hours, "700hPa")
+    if not wx:
+        s.caveats.append("no weather known by this time for this peak's cell")
+        return s
+    recent = [w for w in wx if w.valid_time > as_of - timedelta(hours=WIND_WINDOW_HOURS)]
+    _add_snowfall(s, wx, as_of, p.publication_lag_hours)
+    _add_wind(s, recent, as_of, p.publication_lag_hours)
+    _add_temperature(s, recent, z_cell)
+    _add_data_age(s, wx, as_of)
+    _add_quality_flags(s, conn, week_start)
     return s
 
 
@@ -311,15 +334,15 @@ def hourly(conn: sqlite3.Connection, peak_id: str, as_of: datetime, hours: int =
            params: ExposureParams | None = None) -> list[dict]:
     """The hours behind the summary, for a chart: ridge-top wind, snowfall and summit temperature, known by ``as_of``."""
     p = params or ExposureParams()
-    as_of = as_of.astimezone(UTC)
+    as_of = as_utc(as_of)
     cell, z_cell, z_summit, _ = _peak_cell(conn, peak_id, p.model)
     if cell is None:
         return []
     wx = best_available_weather(conn, cell, as_of - timedelta(hours=hours), as_of, as_of, True,
                                 p.publication_lag_hours, "700hPa")
-    return [{"valid_utc": w.valid_time.strftime(FMT), "wind_700_kmh": w.wind_speed_kmh, "wind_from_deg": w.wind_from_deg,
+    return [{"valid_utc": to_text(w.valid_time), "wind_700_kmh": w.wind_speed_kmh, "wind_from_deg": w.wind_from_deg,
              "snowfall_cm": w.snowfall_cm, "summit_temp_c": summit_temperature(w, z_cell, z_summit),
-             "product": w.product, "issue_utc": w.issue_time.strftime(FMT) if w.issue_time else None} for w in wx]
+             "product": w.product, "issue_utc": to_text(w.issue_time) if w.issue_time else None} for w in wx]
 
 
 def render(s: ConditionsSummary) -> str:

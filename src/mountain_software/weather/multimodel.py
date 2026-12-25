@@ -24,6 +24,7 @@ from __future__ import annotations
 
 import math
 import sqlite3
+import time
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
@@ -31,7 +32,21 @@ from pathlib import Path
 from statistics import median
 from typing import Any
 
-from .openmeteo import FORECAST_URL, UNIT_PARAMS, Fetcher, call_with_retry, http_fetcher, save_raw, utc_iso
+from ..geo import wind_to_uv
+from .openmeteo import (
+    FORECAST_URL,
+    UNIT_PARAMS,
+    BadTimestamps,
+    Fetcher,
+    OpenMeteoError,
+    ResponseError,
+    UnitMismatch,
+    call_with_retry,
+    http_fetcher,
+    parse_time_utc,
+    save_raw,
+    utc_iso,
+)
 
 METHOD_VERSION = "multimodel-v1"
 SOURCE_ID = "open_meteo_multimodel"
@@ -40,6 +55,8 @@ MODEL_LABELS = {"ecmwf_ifs025": "ECMWF IFS", "gfs_seamless": "GFS", "icon_seamle
 LEVELS = (850, 700, 600, 500)
 LEVEL_VARS = ("temperature", "wind_speed", "wind_direction", "geopotential_height")
 SURFACE_VARS = ("snowfall", "precipitation", "freezing_level_height")
+UNITS = {"temperature": "°C", "wind_speed": "km/h", "wind_direction": "°", "geopotential_height": "m",
+         "snowfall": "cm", "precipitation": "mm", "freezing_level_height": "m"}
 FORECAST_DAYS = 3
 BATCH = 10  # peaks per request
 
@@ -79,11 +96,6 @@ class Level:
     wind_from_deg: float | None
 
 
-def _uv(speed: float, from_deg: float) -> tuple[float, float]:
-    rad = math.radians(from_deg)
-    return -speed * math.sin(rad), -speed * math.cos(rad)  # u east, v north (wind blowing towards)
-
-
 def _from_uv(u: float, v: float) -> tuple[float, float]:
     speed = math.hypot(u, v)
     return speed, (math.degrees(math.atan2(-u, -v)) + 360.0) % 360.0
@@ -108,8 +120,8 @@ def at_height(levels: list[Level], z: float) -> tuple[float | None, float | None
         t = lo.temperature_c + f * (hi.temperature_c - lo.temperature_c)
     w = d = None
     if None not in (lo.wind_kmh, lo.wind_from_deg, hi.wind_kmh, hi.wind_from_deg):
-        u1, v1 = _uv(lo.wind_kmh, lo.wind_from_deg)
-        u2, v2 = _uv(hi.wind_kmh, hi.wind_from_deg)
+        u1, v1 = wind_to_uv(lo.wind_kmh, lo.wind_from_deg)
+        u2, v2 = wind_to_uv(hi.wind_kmh, hi.wind_from_deg)
         w, d = _from_uv(u1 + f * (u2 - u1), v1 + f * (v2 - v1))
     return t, w, d
 
@@ -131,36 +143,95 @@ def freezing_level(levels: list[Level]) -> tuple[float | None, str]:
 
 # --- collection ---------------------------------------------------------------------------------
 
-def _locations(body: Any) -> list[dict]:
-    return body if isinstance(body, list) else [body]
+@dataclass(frozen=True)
+class PeakRows:
+    """One peak's values, checked and ready to store (still without the fetch id)."""
+
+    peak_id: str
+    levels: list[tuple]  # model, valid time, hPa, height, temperature, wind speed, wind from
+    surface: list[tuple]  # model, valid time, snowfall, precipitation, freezing level
 
 
-def store_location(conn: sqlite3.Connection, fetch_id: int, peak_id: str, loc: dict) -> int:
-    h = loc["hourly"]
-    times = [t if t.endswith("Z") else t + ":00Z" for t in h["time"]]
-    lv_rows, sf_rows = [], []
+def _check_units(loc: dict[str, Any]) -> None:
+    """Refuse values in other units than we asked for: a Fahrenheit profile would look plausible.
+
+    A model that does not publish a variable reports its unit as "undefined"; that is not a mismatch.
+    """
+    reported = loc.get("hourly_units") or {}
+    for var in hourly_vars():
+        expected = UNITS[var.rsplit("_", 1)[0] if var.endswith("hPa") else var]
+        for m in MODELS:
+            got = reported.get(f"{var}_{m}", expected)
+            if got not in (expected, "undefined"):
+                raise UnitMismatch(f"{var} from {m}: expected unit {expected!r}, got {got!r}")
+
+
+def parse_peak(peak_id: str, loc: dict[str, Any]) -> PeakRows:
+    """Check one location of the response. ``ResponseError`` when it cannot be trusted."""
+    if loc.get("utc_offset_seconds", 0) != 0:
+        raise BadTimestamps(f"response not in UTC: offset {loc['utc_offset_seconds']} s")
+    hourly = loc.get("hourly")
+    if not isinstance(hourly, dict) or not isinstance(hourly.get("time"), list):
+        raise ResponseError("response has no hourly block")
+    _check_units(loc)
+    times = [utc_iso(parse_time_utc(t)) for t in hourly["time"]]
+
+    def column(name: str) -> list[float | None]:
+        """One variable, a value per hour. A variable the model does not publish is all None."""
+        values = hourly.get(name)
+        if values is None:
+            return [None] * len(times)
+        if len(values) != len(times):
+            raise ResponseError(f"{name}: {len(values)} values for {len(times)} times")
+        for v in values:
+            if v is not None and not isinstance(v, (int, float)):
+                raise ResponseError(f"{name}: non-numeric value {v!r}")
+        return values
+
+    levels, surface = [], []
     for m in MODELS:
+        by_level = {lvl: [column(f"{v}_{lvl}hPa_{m}") for v in LEVEL_VARS] for lvl in LEVELS}
+        snow, precip, freezing = (column(f"{v}_{m}") for v in SURFACE_VARS)
         for i, t in enumerate(times):
-            for lvl in LEVELS:
-                vals = [h.get(f"{v}_{lvl}hPa_{m}", [None] * len(times))[i] for v in LEVEL_VARS]
-                if vals[3] is None:
-                    continue
-                lv_rows.append((fetch_id, peak_id, m, t, lvl, vals[3], vals[0], vals[1], vals[2]))
-            snow, precip, fz = (h.get(f"{v}_{m}", [None] * len(times))[i] for v in SURFACE_VARS)
-            sf_rows.append((fetch_id, peak_id, m, t, snow, precip, fz))
+            for lvl, (temperature, speed, wind_from, height) in by_level.items():
+                if height[i] is not None:  # without its height a level cannot be placed in the profile
+                    levels.append((m, t, lvl, height[i], temperature[i], speed[i], wind_from[i]))
+            surface.append((m, t, snow[i], precip[i], freezing[i]))
+    return PeakRows(peak_id, levels, surface)
+
+
+def store_peak(conn: sqlite3.Connection, fetch_id: int, peak: PeakRows) -> int:
+    """Write one peak's rows. Returns how many."""
     conn.executemany(
         """INSERT INTO mm_levels (fetch_id, peak_id, model, valid_time_utc, level_hpa, height_m, temperature_c,
-               wind_kmh, wind_from_deg) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)""", lv_rows)
+               wind_kmh, wind_from_deg) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+        [(fetch_id, peak.peak_id, *row) for row in peak.levels])
     conn.executemany(
         """INSERT INTO mm_surface (fetch_id, peak_id, model, valid_time_utc, snowfall_cm, precipitation_mm,
-               freezing_level_provider_m) VALUES (?, ?, ?, ?, ?, ?, ?)""", sf_rows)
-    return len(lv_rows) + len(sf_rows)
+               freezing_level_provider_m) VALUES (?, ?, ?, ?, ?, ?, ?)""",
+        [(fetch_id, peak.peak_id, *row) for row in peak.surface])
+    return len(peak.levels) + len(peak.surface)
+
+
+def _read_batch(peak_ids: list[str], locations: list[Any], errors: list[str]) -> list[PeakRows]:
+    """The peaks of one response that could be read. The others are described in ``errors``."""
+    good = []
+    for peak_id, loc in zip(peak_ids, locations, strict=True):
+        try:
+            good.append(parse_peak(peak_id, loc))
+        except (ValueError, TypeError, AttributeError) as exc:
+            errors.append(f"{peak_id}: {type(exc).__name__}: {exc}")
+    return good
 
 
 def collect(conn: sqlite3.Connection, fetch: Fetcher | None = None, raw_dir: Path = Path("data/raw"),
             peak_ids: list[str] | None = None, report: Report | None = None,
             sleep: Callable[[float], None] | None = None, now: datetime | None = None) -> Report:
-    """One fetch of every loaded peak (or ``peak_ids``), ``BATCH`` peaks per request."""
+    """One fetch of every loaded peak (or ``peak_ids``), ``BATCH`` peaks per request.
+
+    A peak we cannot read costs that peak. When the service itself fails, the batches already
+    stored stay and the rest is left for the next run.
+    """
     rep = report if report is not None else Report()
     fetch = fetch or http_fetcher()
     now = now or datetime.now(UTC)
@@ -174,21 +245,27 @@ def collect(conn: sqlite3.Connection, fetch: Fetcher | None = None, raw_dir: Pat
     for start in range(0, len(rows), BATCH):
         batch = rows[start:start + BATCH]
         params = params_for([r[1] for r in batch], [r[2] for r in batch])
-        kwargs = {"sleep": sleep} if sleep else {}
-        status, body = call_with_retry(fetch, FORECAST_URL, params, **kwargs)
+        try:
+            status, body = call_with_retry(fetch, FORECAST_URL, params, sleep=sleep or time.sleep)
+        except OpenMeteoError as exc:
+            rep.errors.append(f"stopped at {batch[0][0]}, {len(rows) - start} peaks not fetched: {exc}")
+            break
         rep.requests += 1
         raw_path, digest = save_raw(raw_dir, "multimodel", FORECAST_URL, params, status, body)
-        locs = _locations(body)
-        if len(locs) != len(batch):
-            rep.errors.append(f"batch at {batch[0][0]}: {len(locs)} locations for {len(batch)} peaks")
+        locations = body if isinstance(body, list) else [body]
+        if len(locations) != len(batch):
+            rep.errors.append(f"batch at {batch[0][0]}: {len(locations)} locations for {len(batch)} peaks")
+            continue
+        peaks = _read_batch([r[0] for r in batch], locations, rep.errors)
+        if not peaks:
             continue
         with conn:
             cur = conn.execute(
                 """INSERT INTO mm_fetches (fetched_utc, models, n_locations, raw_path, raw_sha256, method_version)
                    VALUES (?, ?, ?, ?, ?, ?)""",
-                (utc_iso(now), ",".join(MODELS), len(batch), str(raw_path), digest, METHOD_VERSION))
-            for (peak_id, _, _), loc in zip(batch, locs, strict=True):
-                rep.rows_written += store_location(conn, cur.lastrowid, peak_id, loc)
+                (utc_iso(now), ",".join(MODELS), len(peaks), str(raw_path), digest, METHOD_VERSION))
+            for peak in peaks:
+                rep.rows_written += store_peak(conn, cur.lastrowid, peak)
                 rep.peaks += 1
     rep.notes.append(f"{rep.peaks} peaks, {len(MODELS)} models, {rep.requests} requests")
     return rep

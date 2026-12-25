@@ -3,6 +3,7 @@ __pycache__/
 *.pyc
 .venv/
 .pytest_cache/
+.ruff_cache/
 
 # Third-party GPX tracks (CalTopo, TrailAmigo, AllTrails, ...): never committed.
 data/routes/third_party/
@@ -26,6 +27,12 @@ data/processed/
 Thumbs.db
 .env
 .env.*
+node_modules/
+
+# Local to one computer: preview settings, and files set aside instead of deleted
+.claude/launch.json
+.claude/worktrees/
+_to_delete/
 
 # McKinley's own tracks stay ignored until the privacy check is done.
 # To commit a cleared file, add a line like: !data/routes/own/north_victoria_2026-10-16_strava.gpx

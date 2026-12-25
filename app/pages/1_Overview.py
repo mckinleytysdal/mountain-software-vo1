@@ -3,15 +3,14 @@
 from __future__ import annotations
 
 import sys
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, datetime
 from pathlib import Path
 
-import altair as alt
 import pandas as pd
 import streamlit as st
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from common import AVCAN, LABEL, RAMP, ROOT, footer, setup_page  # noqa: E402
+from common import footer, setup_page  # noqa: E402
 
 from mountain_software.exposure import index as ex  # noqa: E402
 from mountain_software.viewer import data as vd  # noqa: E402

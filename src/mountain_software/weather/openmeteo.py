@@ -22,12 +22,17 @@ from __future__ import annotations
 
 import hashlib
 import json
+import logging
 import time
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
+
+from ..times import to_text
+
+log = logging.getLogger(__name__)
 
 MODEL = "gem_hrdps_continental"
 FORECAST_URL = "https://api.open-meteo.com/v1/forecast"
@@ -77,6 +82,10 @@ class RateLimited(OpenMeteoError):
     """Too many calls: wait and retry later."""
 
 
+class ServerBusy(OpenMeteoError):
+    """Trouble on the server's side (HTTP 5xx): wait and retry."""
+
+
 class RunNotAvailable(OpenMeteoError):
     """That model run is not in the archive (too old, or not published yet)."""
 
@@ -122,7 +131,9 @@ def raise_for_api_error(status: int, body: Any) -> None:
             raise RateLimited(reason)
         if "run is not available" in low:
             raise RunNotAvailable(reason)
-        raise OpenMeteoError(reason)
+        raise (ServerBusy if status >= 500 else OpenMeteoError)(reason)
+    if status >= 500:
+        raise ServerBusy(f"HTTP {status}")
     if status >= 400:
         raise OpenMeteoError(f"HTTP {status}")
 
@@ -135,7 +146,7 @@ def call_with_retry(
     backoff_s: float = 20.0,
     sleep: Callable[[float], None] = time.sleep,
 ) -> tuple[int, Any]:
-    """Call the API, waiting and retrying when it says we are rate limited.
+    """Call the API, waiting and retrying when we are rate limited or it is in short trouble.
 
     Other errors are raised at once: retrying a run that does not exist
     would only burn more of the daily allowance.
@@ -151,9 +162,10 @@ def call_with_retry(
         try:
             raise_for_api_error(status, body)
             return status, body
-        except RateLimited:
+        except (RateLimited, ServerBusy) as exc:
             if attempt == attempts:
                 raise
+            log.warning("Open-Meteo: %s; try %d of %d follows", exc, attempt + 1, attempts)
             sleep(backoff_s * attempt)
     raise AssertionError("unreachable")
 
@@ -254,8 +266,7 @@ def parse_location(obj: dict[str, Any], variables: list[str] | None = None) -> L
     )
 
 
-def utc_iso(dt: datetime) -> str:
-    return dt.astimezone(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
+utc_iso = to_text  # the name most of the package uses
 
 
 def save_raw(raw_dir: Path, product: str, url: str, params: dict[str, Any], status: int, body: Any) -> tuple[Path, str]:

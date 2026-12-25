@@ -9,14 +9,16 @@ with its SHA-256, before anything is parsed.
 from __future__ import annotations
 
 import hashlib
+import http.client
 import json
-import urllib.error
 import urllib.request
 from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
+
+from ..net import with_retry
 
 BASE_URL = "https://api.avalanche.ca/forecasts/en"
 PRODUCTS_URL = f"{BASE_URL}/products"
@@ -33,12 +35,25 @@ class AvcanError(RuntimeError):
 
 
 def http_fetch(url: str, timeout: float = 60.0) -> bytes:
+    """The response body. Short trouble is retried; what remains is an :class:`AvcanError`."""
     req = urllib.request.Request(url, headers={"User-Agent": USER_AGENT, "Accept": "application/json"})
-    try:
+
+    def call() -> bytes:
         with urllib.request.urlopen(req, timeout=timeout) as resp:
             return resp.read()
-    except (urllib.error.URLError, TimeoutError) as exc:
-        raise AvcanError(f"{url}: {exc}") from exc
+
+    try:
+        return with_retry(call, url)
+    except (OSError, http.client.HTTPException) as exc:  # URLError and time-outs are OSErrors
+        raise AvcanError(f"{url}: {type(exc).__name__}: {exc}") from exc
+
+
+def decode_json(body: bytes, url: str, raw_path: Path) -> Any:
+    """The parsed body, or an :class:`AvcanError` that says where the raw one was kept."""
+    try:
+        return json.loads(body)
+    except ValueError as exc:  # not JSON, or not even text
+        raise AvcanError(f"{url}: response is not JSON ({exc}); raw body kept at {raw_path}") from exc
 
 
 @dataclass(frozen=True)
@@ -54,8 +69,4 @@ def fetch_and_save(fetch: Fetch, url: str, name: str, raw_dir: Path, now: dateti
     raw_dir.mkdir(parents=True, exist_ok=True)
     path = raw_dir / f"{name}_{now.astimezone(UTC).strftime('%Y%m%dT%H%M%SZ')}.json"
     path.write_bytes(body)
-    try:
-        data = json.loads(body)
-    except json.JSONDecodeError as exc:
-        raise AvcanError(f"{url}: response is not JSON ({exc}); raw body kept at {path}") from exc
-    return Saved(data, path, hashlib.sha256(body).hexdigest())
+    return Saved(decode_json(body, url, path), path, hashlib.sha256(body).hexdigest())

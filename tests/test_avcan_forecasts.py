@@ -17,7 +17,7 @@ from mountain_software import cli
 from mountain_software.avcan import areas as ar
 from mountain_software.avcan import forecasts as fc
 from mountain_software.avcan.client import PRODUCTS_URL, AvcanError, fetch_and_save
-from mountain_software.routes import DEFAULT_MANIFEST, load_all
+from mountain_software.routes import load_all
 
 ROOT = Path(__file__).resolve().parents[1]
 NOW = datetime(2026, 12, 18, 1, 0, tzinfo=UTC)

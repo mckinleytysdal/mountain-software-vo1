@@ -11,23 +11,22 @@ itself goes only to git-ignored ``data/raw/web/web_mcr/``.
 
 from __future__ import annotations
 
-import html as htmlmod
 import re
 import sqlite3
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
 
-from . import facts as fx
 from . import store as st
-from .polite import Disallowed, PoliteFetcher
-from .store import CrawlReport
+from .crawl import PageToRead, fetch_list, read_reports
+from .page import SHORT_MONTHS, html_text, iso_date, map_point
+from .polite import PoliteFetcher
+from .store import CrawlReport, ReportMeta
 
 SOURCE_ID = "web_mcr"
 BASE = "https://mountainconditions.ca"
 LIST_URL = BASE + "/reports/list"
 PARSER_VERSION = "mcr-parser-v1"
-MONTHS = {m: i for i, m in enumerate(["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"], 1)}
 
 
 @dataclass
@@ -51,20 +50,14 @@ class Report:
     text: str
 
 
-def _text(fragment: str) -> str:
-    fragment = re.sub(r"(?is)<(script|style)[^>]*>.*?</\1>", " ", fragment)
-    fragment = re.sub(r"(?i)</p>|<br\s*/?>", "\n", fragment)
-    return re.sub(r"[ \t]+", " ", htmlmod.unescape(re.sub(r"<[^>]+>", " ", fragment))).strip()
-
-
-def parse_date(s: str) -> str | None:
+def parse_date(s: str | None) -> str | None:
+    """'Dec 15, 2026' -> '2026-12-15'; None when there is no date or no such day."""
     m = re.search(r"\b([A-Z][a-z]{2}) (\d{1,2}), (\d{4})\b", s or "")
-    if not m or m.group(1) not in MONTHS:
-        return None
-    return f"{m.group(3)}-{MONTHS[m.group(1)]:02d}-{int(m.group(2)):02d}"
+    return iso_date(m.group(3), SHORT_MONTHS.get(m.group(1)), m.group(2)) if m else None
 
 
 def parse_list(page: str) -> list[ListEntry]:
+    """The reports on the list page, in page order (newest first), each once."""
     out, seen = [], set()
     for m in re.finditer(r'data-nid="(\d+)"[^>]*onClick=window\.location=\'(/reports/[^\']+)\'', page):
         nid, path = m.group(1), m.group(2)
@@ -72,110 +65,88 @@ def parse_list(page: str) -> list[ListEntry]:
             continue
         seen.add(nid)
         t = re.search(r'<h2\s*>\s*<a href="' + re.escape(path) + r'">([^<]*)</a>', page[m.end():m.end() + 4000])
-        out.append(ListEntry(nid, BASE + path, htmlmod.unescape(t.group(1)).strip() if t else ""))
+        out.append(ListEntry(nid, BASE + path, html_text(t.group(1)) if t else ""))
     return out
 
 
 def _one(pattern: str, page: str) -> str:
+    """The text of the first match, or '' when the page has no such part."""
     m = re.search(pattern, page, re.S)
-    return _text(m.group(1)) if m else ""
+    return html_text(m.group(1)) if m else ""
 
 
 def parse_report(page: str, url: str) -> Report:
+    """One report page. Only the report node is required; any other part may be missing."""
     nid = _one(r'class="node node-reports[^"]*"\s+data-nid="(\d+)"', page)
     if not nid:
         raise ValueError(f"{url}: not a report page (no report node)")
+    article = page.split('class="node node-reports', 1)[1]  # the page's own heading comes before it
     body = re.search(r'<div class="field field-name-body.*?property="content:encoded">(.*?)</div></div></div>', page, re.S)
-    canon = re.search(r'<link rel="canonical" href="([^"]+)"', page)
-    if canon and canon.group(1).startswith(BASE + "/reports/"):
-        url = canon.group(1)
+    canonical = re.search(r'<link rel="canonical" href="([^"]+)"', page)
+    if canonical and canonical.group(1).startswith(BASE + "/reports/"):
+        url = canonical.group(1)
     point = re.search(r'"lat":(-?[\d.]+),"lon":(-?[\d.]+),"feature_id":"' + nid + '"', page)
-    author = _one(r'<div class="submitted--author">(.*?)<div class="submitted--assoc">', page) or \
-        _one(r'<div class="submitted--author">(.*?)</div>', page)
+    lat, lon = map_point(point.group(1), point.group(2)) if point else (None, None)
+    # The author's name is followed by an association badge on some pages and not on others.
+    author = (_one(r'<div class="submitted--author">(.*?)<div class="submitted--assoc">', page)
+              or _one(r'<div class="submitted--author">(.*?)</div>', page))
     return Report(
-        nid=nid, url=url, title=_one(r'<h2\s*>(.*?)</h2>', page.split('class="node node-reports', 1)[1]),
-        kind=_one(r'<h3 class="report--type">(.*?)</h3>', page), location=_one(r'<h4 class="report--location">(.*?)</h4>', page),
-        author=author, published_date=parse_date(_one(r'<p class="submitted--date">(.*?)</p>', page)),
-        lat=float(point.group(1)) if point else None, lon=float(point.group(2)) if point else None,
-        text=_text(body.group(1)) if body else "",
+        nid=nid,
+        url=url,
+        title=_one(r"<h2\s*>(.*?)</h2>", article),
+        kind=_one(r'<h3 class="report--type">(.*?)</h3>', page),
+        location=_one(r'<h4 class="report--location">(.*?)</h4>', page),
+        author=author,
+        published_date=parse_date(_one(r'<p class="submitted--date">(.*?)</p>', page)),
+        lat=lat,
+        lon=lon,
+        text=html_text(body.group(1)) if body else "",
     )
 
 
-def _fetch(conn, fetcher: PoliteFetcher, url: str, raw_dir: Path, name: str,
-           clock=lambda: datetime.now(UTC)) -> tuple[int | None, str]:
-    return st.fetch_logged(conn, fetcher, SOURCE_ID, url, raw_dir, name, clock)
+def _meta(r: Report, url: str | None = None) -> ReportMeta:
+    """What we store of a report. MCR shows the day it was posted, not the day of the trip."""
+    return ReportMeta(url=url or r.url, key=r.nid, title=r.title, kind=r.kind, location=r.location, author=r.author,
+                      published_date=r.published_date, observed_date=None, lat=r.lat, lon=r.lon, text=r.text)
 
 
-def store(conn: sqlite3.Connection, rep: Report, refs: list[fx.PeakRef], now: datetime) -> int:
-    """Write one report and its facts. Returns the number of facts. MCR's date is the post date."""
-    meta = st.ReportMeta(url=rep.url, key=rep.nid, title=rep.title, kind=rep.kind, location=rep.location,
-                         author=rep.author, published_date=rep.published_date, observed_date=None,
-                         lat=rep.lat, lon=rep.lon, text=rep.text)
-    return st.store_report(conn, SOURCE_ID, PARSER_VERSION, meta, refs, now)
+def _parse_page(page: str, wanted: PageToRead) -> ReportMeta:
+    r = parse_report(page, wanted.url)
+    if r.nid != wanted.key:
+        raise ValueError(f"{wanted.url}: shows report {r.nid}, not {wanted.key}")
+    return _meta(r)
 
 
-def reparse(conn: sqlite3.Connection, raw_dir: Path) -> CrawlReport:
-    """Facts again from the cached pages (after a rule change); no request is made."""
-    def rebuild(page: str, row) -> st.ReportMeta:
-        r = parse_report(page, row["url"])
-        return st.ReportMeta(url=row["url"], key=r.nid, title=r.title, kind=r.kind, location=r.location,
-                             author=r.author, published_date=r.published_date, observed_date=None,
-                             lat=r.lat, lon=r.lon, text=r.text)
-    return st.reparse(conn, SOURCE_ID, raw_dir, rebuild)
-
-
-def known_ids(conn: sqlite3.Connection) -> set[str]:
-    return st.known_keys(conn, SOURCE_ID)
+def pages_to_read(entries: list[ListEntry], known: set[str], history: int = 0) -> list[PageToRead]:
+    """Listed reports not stored yet, then ``history`` older ids below the lowest one seen so far."""
+    pages = [PageToRead(e.nid, e.url) for e in entries if e.nid not in known]
+    if history > 0:
+        lowest = min([int(e.nid) for e in entries] + [int(k) for k in known if k.isdigit()])
+        older = [str(n) for n in range(lowest - 1, 0, -1) if str(n) not in known][:history]
+        pages += [PageToRead(n, f"{BASE}/node/{n}", listed=False) for n in older]
+    return pages
 
 
 def crawl(conn: sqlite3.Connection, fetcher: PoliteFetcher, raw_dir: Path, now: datetime | None = None,
           history: int = 0, report: CrawlReport | None = None) -> CrawlReport:
     """New reports from the list, then up to ``history`` older report ids not yet stored."""
     now = now or datetime.now(UTC)
-    rep_out = report if report is not None else CrawlReport()
-    refs = fx.peak_refs(conn)
-    known = known_ids(conn)
+    report = report if report is not None else CrawlReport()
     raw_dir = raw_dir / SOURCE_ID
-    with conn:
-        status, page = _fetch(conn, fetcher, LIST_URL, raw_dir, f"list-{now:%Y%m%dT%H%M}")
-    rep_out.pages += 1
-    if status != 200:
-        rep_out.errors.append(f"report list: HTTP {status}")
-        return rep_out
+    page = fetch_list(conn, fetcher, SOURCE_ID, LIST_URL, raw_dir, now, report, "report list")
+    if page is None:
+        return report
     entries = parse_list(page)
     if not entries:
-        rep_out.errors.append("report list: no reports found (page layout changed?)")
-        return rep_out
-    todo = [(e.nid, e.url) for e in entries if e.nid not in known]
-    if history > 0:
-        lowest = min([int(e.nid) for e in entries] + [int(k) for k in known if k.isdigit()])
-        older = [str(n) for n in range(lowest - 1, 0, -1) if str(n) not in known][:history]
-        todo += [(n, f"{BASE}/node/{n}") for n in older]
-    for nid, url in todo:
-        try:
-            with conn:
-                status, page = _fetch(conn, fetcher, url, raw_dir, nid)
-                rep_out.pages += 1
-                if status in (403, 404, 410):
-                    continue  # deleted, unpublished or not a report
-                if status != 200:
-                    rep_out.errors.append(f"{url}: HTTP {status}")
-                    continue
-                try:
-                    r = parse_report(page, url)
-                except ValueError:
-                    continue  # a node id that is not a report (a page, a guide profile)
-                if r.nid != nid:
-                    continue
-                n = store(conn, r, refs, now)
-                rep_out.reports_new += 1
-                rep_out.facts += n
-                rep_out.rows_written += 1 + n
-        except Disallowed as e:
-            rep_out.errors.append(str(e))
-            break
-        except Exception as e:  # noqa: BLE001 - one bad page never stops the crawl
-            rep_out.errors.append(f"{url}: {type(e).__name__}: {e}")
-    rep_out.notes.append(f"{rep_out.reports_new} new reports, {rep_out.facts} facts, {rep_out.pages} pages, "
-                         f"{fetcher.requests} requests")
-    return rep_out
+        report.errors.append("report list: no reports found (page layout changed?)")
+        return report
+    pages = pages_to_read(entries, st.known_keys(conn, SOURCE_ID), history)
+    read_reports(conn, fetcher, SOURCE_ID, PARSER_VERSION, pages, _parse_page, raw_dir, now, report)
+    report.notes.append(f"{report.reports_new} new reports, {report.facts} facts, {report.pages} pages, "
+                        f"{fetcher.requests} requests")
+    return report
+
+
+def reparse(conn: sqlite3.Connection, raw_dir: Path) -> CrawlReport:
+    """Facts again from the cached pages (after a rule change); no request is made."""
+    return st.reparse(conn, SOURCE_ID, raw_dir, lambda page, row: _meta(parse_report(page, row["url"]), row["url"]))

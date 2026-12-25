@@ -127,3 +127,111 @@ def test_reparse_reads_cached_pages_without_requests(peaks, tmp_path):
     assert peaks.execute("SELECT COUNT(*) FROM web_facts").fetchone()[0] == 2
     row = peaks.execute("SELECT observed_date, fetched_utc FROM web_reports WHERE report_key = 'test-temple-ski'").fetchone()
     assert tuple(row) == ("2026-12-02", "2026-12-20T18:00:00Z")  # fetch time kept, not the reparse time
+
+
+# --- empty, malformed and partial pages -------------------------------------------------------
+
+TEMPLE_URL = f"{e8.BASE}/trips/test-temple-ski/"
+
+
+def temple(*swaps):
+    """The Temple fixture page with some text replaced; each swap must hit, or the test proves nothing."""
+    page = (FIX / "explor8ion_trip_temple.html").read_text(encoding="utf-8")
+    for old, new in swaps:
+        assert old in page
+        page = page.replace(old, new)
+    return page
+
+
+def listing(items, year="2026"):
+    return f'<h2 id="y{year}">{year}</h2><ul>{items}</ul>'
+
+
+def item(slug="a-trip", title="A Trip", where="Dec 2, Lake Louise"):
+    return f'<li><a class="title" href="/trips/{slug}/">{title}</a><p class="where">{where}</p></li>'
+
+
+@pytest.mark.parametrize("page", ["", "<html></html>", listing(""), '<h2 id="yABCD">x</h2>' + item(), item()])
+def test_list_without_trips_or_year_sections_is_empty(page):
+    assert e8.parse_list(page) == []
+
+
+@pytest.mark.parametrize(("where", "day", "place"), [
+    ("Dec 2, Lake Louise, Banff", "2026-12-02", "Lake Louise, Banff"),
+    ("Dec 2 &amp; 3, Lake Louise", "2026-12-02", "Lake Louise"),  # the first day of a longer trip
+    ("Feb 30, Lake Louise", None, "Lake Louise"),  # no such day: the place is still good
+    ("Feb 29, Lake Louise", None, "Lake Louise"),  # 2026 is not a leap year
+    ("Xyz 2, Lake Louise", None, "Xyz 2, Lake Louise"),
+    ("Lake Louise", None, "Lake Louise"),
+    ("", None, ""),
+])
+def test_list_dates_and_places_from_odd_lines(where, day, place):
+    (e,) = e8.parse_list(listing(item(where=where)))
+    assert (e.observed_date, e.place) == (day, place)
+
+
+def test_list_keeps_the_first_of_a_repeated_trip_and_skips_a_broken_item():
+    page = listing(item(title="First") + item(title="Again") + '<li><a class="title" href="/trips/cut-off/">Cut'
+                   + '</li>') + listing(item("b-trip", "B &amp; C"), "2025")
+    assert [(e.slug, e.title) for e in e8.parse_list(page)] == [("a-trip", "First"), ("b-trip", "B & C")]
+
+
+@pytest.mark.parametrize("missing", ["<article data-pagefind-body>", "<h1>"])
+def test_trip_without_article_or_title_is_refused(missing):
+    with pytest.raises(ValueError, match="not a trip page"):
+        e8.parse_trip(temple((missing, "<div>")), TEMPLE_URL)
+
+
+@pytest.mark.parametrize("when", ["", "sometime in December", "December 32, 2026", "Decembre 2, 2026", "2026-12-02"])
+def test_trip_with_an_unreadable_date_has_none(when):
+    t = e8.parse_trip(temple(("when:December 2, 2026", f"when:{when}")), TEMPLE_URL)
+    assert t.observed_date is None and t.title == "Mount Temple"
+
+
+@pytest.mark.parametrize("loc", ["-116.2100/951.3480", "-416.2/51.3", "1.2.3/51.3", "-/51.3", "-116.21/"])
+def test_trip_with_a_bad_map_point_keeps_everything_else(loc):
+    t = e8.parse_trip(temple(("-116.2100/51.3480", loc)), TEMPLE_URL)
+    assert (t.lat, t.lon) == (None, None)
+    assert t.observed_date == "2026-12-02" and "fresh wind slabs" in t.text
+
+
+def test_trip_without_prose_or_metadata_is_partial_not_lost():
+    page = "<article data-pagefind-body><h1>Bare</h1></article>"
+    t = e8.parse_trip(page, f"{e8.BASE}/trips/bare/")
+    assert (t.slug, t.title, t.observed_date, t.place, t.activity, t.lat, t.text) == ("bare", "Bare", None, "", "", None, "")
+
+
+def test_crawl_fills_a_partial_page_from_the_list(peaks, tmp_path):
+    s = site()
+    s.pages[TEMPLE_URL] = temple(("when:December 2, 2026", "when:"), ("place:Lake Louise, Banff National Park", "place:")).encode()
+    rep = e8.crawl(peaks, fetcher(s)[0], tmp_path, now=NOW)
+    assert rep.errors == [] and rep.reports_new == 1
+    row = peaks.execute("SELECT observed_date, location_text FROM web_reports").fetchone()
+    assert tuple(row) == ("2026-12-02", "Lake Louise, Banff National Park")
+
+
+@pytest.mark.parametrize("body", [b"", b"<html></html>", b"\xff\xfe\x00broken"])
+def test_one_bad_page_is_reported_and_the_rest_is_stored(peaks, tmp_path, body):
+    s = site()
+    s.pages[TEMPLE_URL] = body
+    rep = e8.crawl(peaks, fetcher(s)[0], tmp_path, now=NOW, history=5)
+    assert rep.reports_new == 2
+    assert len(rep.errors) == 1 and TEMPLE_URL in rep.errors[0]
+    keys = {r[0] for r in peaks.execute("SELECT report_key FROM web_reports")}
+    assert keys == {"test-quiet-hike", "test-old-lefroy"}
+    s.pages[TEMPLE_URL] = temple().encode()  # the site is repaired: the next crawl picks the trip up
+    assert e8.crawl(peaks, fetcher(s)[0], tmp_path, now=NOW).reports_new == 1
+
+
+def test_an_empty_list_page_is_an_error_not_a_quiet_week(peaks, tmp_path):
+    f, _ = fetcher(FakeSite({e8.LIST_URL: b""}, robots=ROBOTS))
+    assert e8.crawl(peaks, f, tmp_path, now=NOW).errors == ["trip list: no trips found (page layout changed?)"]
+
+
+def test_reparse_reports_a_damaged_raw_page_and_keeps_the_stored_row(peaks, tmp_path):
+    e8.crawl(peaks, fetcher(site())[0], tmp_path, now=NOW, history=5)
+    (tmp_path / "web_explor8ion" / "test-temple-ski.html").write_bytes(b"")
+    (tmp_path / "web_explor8ion" / "test-old-lefroy.html").unlink()
+    rep = e8.reparse(peaks, tmp_path)
+    assert rep.reports_new == 1 and len(rep.errors) == 1 and "1 without a raw page" in rep.notes[0]
+    assert peaks.execute("SELECT COUNT(*) FROM web_reports").fetchone()[0] == 3

@@ -28,6 +28,7 @@ from pathlib import Path
 import numpy as np
 from scipy.stats import rankdata
 
+from ..geo import wind_to_uv
 from ..terrain import dem as demmod
 from ..terrain import features as tf
 from ..terrain.pipeline import TerrainParams, compute_grids
@@ -180,7 +181,7 @@ def score_window(conn: sqlite3.Connection, t: PeakTerrain, start: datetime, end:
             if p.wind_level == "blend":
                 # As ex.blend_weight: only the 10 m wind when the 700 hPa level lies below the model ground.
                 k = np.clip((z - z_cell) / (w.z_700_m - z_cell), 0.0, 1.0) if w.z_700_m > z_cell else np.zeros(z.size)
-                (u1, v1), (u7, v7) = ex._uv(w.speed_10m, w.from_10m), ex._uv(w.speed_700, w.from_700)
+                (u1, v1), (u7, v7) = wind_to_uv(w.speed_10m, w.from_10m), wind_to_uv(w.speed_700, w.from_700)
                 u, v = u1 + k * (u7 - u1), v1 + k * (v7 - v1)
                 speed, wind_from = np.hypot(u, v), np.degrees(np.arctan2(-u, -v)) % 360.0
             else:

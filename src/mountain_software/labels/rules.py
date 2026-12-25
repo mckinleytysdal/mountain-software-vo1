@@ -136,6 +136,12 @@ FIELD_RULES: tuple[FieldRule, ...] = (
     FieldRule("field.no_wind_exposure", "1", "none_seen",
               lambda w: _ticked(w, "avalanche.windExposure", ("noWindExposure",)),
               "avalanche start zone ticked as having no wind exposure"),
+    # Data schema 3 (since 2026-10-22, D89)
+    FieldRule("field.wind_loading", "1", "loaded", lambda w: _ticked(w, "trip.instability", ("windLoading",)),
+              "ticked 'wind loading' as a sign of instability"),
+    FieldRule("field.wind_slab_avalanche", "1", "loaded",
+              lambda w: f"wind slab avalanche, aspect {', '.join(w['trip.windSlabAspects'])}" if w.get("trip.windSlabAspects") else None,
+              "reported an avalanche with the problem ticked as wind slab"),
 )
 
 RULES = {r.rule_id: r for r in (*TEXT_RULES, *FIELD_RULES)}

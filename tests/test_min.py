@@ -1,8 +1,9 @@
 """P2-02: Mountain Information Network reports. No network.
 
-tests/fixtures/avcan/min_list.json and min_details.json were captured on McKinley's PC on
-2026-12-18 from the December 2025 window: 6 reports near the study peaks, 2 far away, with
-synthetic ids and handles, no titles, free text, user ids or photo links.
+tests/fixtures/avcan/min_list.json was captured on McKinley's PC on 2026-12-18 from the December
+2025 window and put in the shape of the current endpoint on 2026-12-24 (D89): 6 reports near the
+study peaks, 2 far away, with synthetic ids and handles, no titles, free text, user ids or photo
+links. The data schema 3 report below is made up.
 """
 
 import json
@@ -14,6 +15,8 @@ import pytest
 from fake_avcan import FakeAvcan
 from mountain_software import cli
 from mountain_software.avcan import min as mn
+from mountain_software.avcan.client import AvcanError
+from mountain_software.labels import candidates as lc
 from mountain_software.routes import DEFAULT_MANIFEST, load_all
 
 NOW = datetime(2026, 12, 18, 1, tzinfo=UTC)
@@ -36,7 +39,23 @@ def real(conn, tmp_path):
 
 
 def empty_page(url):
-    return {"itemCount": 0, "page": 1, "pageSize": 200, "totalPages": 0, "items": {"data": [], "metadata": {}}}
+    return {"items": []}
+
+
+def trip(**kw):
+    """A made-up report in data schema 3 (since 2026-10-22): a day without a time, tick boxes, avalanches as a list."""
+    return {"submissionID": "trip-1", "username": "fixture-user-9", "title": "Made-up trip", "date": "2026-12-20",
+            "submissionDatetime": "2026-12-21T01:30:00Z", "schemaVersions": {"dataSchemaId": "data_3.0.0"},
+            "location": {"latitude": 50.72, "longitude": -115.24}, "sawAvalanche": "yes", "imageCount": 2,
+            "instability": ["windLoading", "newSnow"], "comments": "Private words about the day.",
+            "avalanches": [{"problem": "windSlab", "aspect": ["NE", "E"], "elevation": "alpine"},
+                           {"problem": "stormSlab", "aspect": ["S"]}], **kw}
+
+
+def collect_trip(conn, tmp_path, item, **kw):
+    api = FakeAvcan()
+    api.min_list = lambda url: {"items": [item]}
+    return mn.collect(conn, api, date(2026, 12, 18), date(2026, 12, 25), tmp_path / "raw", now=NOW, **kw)
 
 
 def stored(conn):
@@ -77,12 +96,24 @@ def test_ninety_day_range_makes_three_list_requests(real, tmp_path):
     assert "fromdate=2026-03-04&todate=2026-03-31" in api.min_list_calls[2]
 
 
-def test_pages_are_followed(real, tmp_path):
+@pytest.mark.parametrize(("since", "until", "status"), [
+    (date(2026, 12, 18), date(2026, 12, 25), "failed"),  # what went unnoticed from October to December 2026
+    (date(2026, 12, 24), date(2026, 12, 25), "ok"),  # two quiet days can happen
+    (date(2026, 7, 1), date(2026, 7, 31), "ok"),  # so can July
+])
+def test_an_empty_winter_week_is_an_error_not_a_quiet_week(real, tmp_path, since, until, status):
     api = FakeAvcan()
-    pages = {1: {"totalPages": 2, "items": {"data": []}}, 2: {"totalPages": 2, "items": {"data": []}}}
-    api.min_list = lambda url: pages[int(url.rsplit("page=", 1)[1])]
-    mn.collect(real, api, *DEC, tmp_path / "raw", now=NOW)
-    assert [u.rsplit("&", 1)[1] for u in api.min_list_calls] == ["page=1", "page=2"]
+    api.min_list = empty_page
+    report = mn.collect(real, api, since, until, tmp_path / "raw", now=NOW)
+    assert real.execute("SELECT status FROM source_runs").fetchone()[0] == status
+    assert bool(report.errors) == (status != "ok")
+
+
+def test_another_answer_shape_stops_the_collection(real, tmp_path):
+    api = FakeAvcan()
+    api.min_list = lambda url: {"totalPages": 0, "items": {"data": []}}  # the shape of the old endpoint
+    with pytest.raises(AvcanError, match="may have changed"):
+        mn.collect(real, api, *DEC, tmp_path / "raw", now=NOW)
 
 
 # ------------------------------------------------------------ filtering and storing
@@ -134,22 +165,53 @@ def test_wind_fields_keep_only_the_whitelist():
     }
 
 
-def test_rerun_adds_no_rows_and_fetches_no_details(real, tmp_path):
+def test_schema_3_trip_report(real, tmp_path):
+    assert collect_trip(real, tmp_path, trip()).rows_written == 1
+    r = stored(real)["trip-1"]
+    assert (r["observed_utc"], r["published_utc"]) == ("2026-12-20T19:00:00Z", "2026-12-21T01:30:00Z")
+    assert r["region_id"] == "burstall" and r["obs_types"] == "avalanche,trip_report"
+    assert json.loads(r["wind_json"]) == {"trip.instability": ["windLoading", "newSnow"], "trip.windSlabAspects": ["E", "NE"]}
+    assert "Private words" not in json.dumps(r)
+
+
+def test_schema_3_posted_before_noon_is_not_observed_after_it_was_posted(real, tmp_path):
+    collect_trip(real, tmp_path, trip(submissionDatetime="2026-12-20T17:05:00Z"))
+    r = stored(real)["trip-1"]
+    assert r["observed_utc"] == r["published_utc"] == "2026-12-20T17:05:00Z"
+
+
+def test_an_edited_report_is_written_again(real, tmp_path):
+    collect_trip(real, tmp_path, trip())
+    assert collect_trip(real, tmp_path, trip()).rows_written == 0
+    assert collect_trip(real, tmp_path, trip(instability=["none"], avalanches=[])).rows_written == 1
+    assert json.loads(stored(real)["trip-1"]["wind_json"]) == {"trip.instability": ["none"]}
+
+
+def test_schema_3_reports_propose_labels_from_boxes_and_text(real, tmp_path):
+    collect_trip(real, tmp_path, trip(comments="We found a wind slab below the ridge."))
+    lc.propose(real, NOW)
+    rows = {r["rule_id"]: (r["proposed_wind_effect"], r["evidence_quote"]) for r in real.execute("SELECT * FROM label_candidates")}
+    assert rows["field.wind_loading"] == ("loaded", "ticked: trip.instability=windLoading")
+    assert rows["field.wind_slab_avalanche"] == ("loaded", "ticked: wind slab avalanche, aspect E, NE")
+    assert rows["text.wind_slab"][1] == "We found a wind slab below the ridge."
+
+
+def test_rerun_adds_no_rows_unless_refreshed(real, tmp_path):
     api = FakeAvcan()
     mn.collect(real, api, *DEC, tmp_path / "raw", now=NOW)
     first = len(api.calls)
     report = mn.collect(real, api, *DEC, tmp_path / "raw", now=NOW)
     assert len(stored(real)) == 6
-    assert report.details_fetched == 0 and len(api.calls) - first == 1  # only the list page
+    assert report.rows_written == 0 and report.unchanged == 6 and len(api.calls) - first == 1
     refreshed = mn.collect(real, api, *DEC, tmp_path / "raw", now=NOW, refresh=True)
-    assert refreshed.details_fetched == 6 and len(stored(real)) == 6
+    assert refreshed.rows_written == 6 and len(stored(real)) == 6
 
 
 def test_raw_detail_files_are_kept_in_the_raw_folder(real, tmp_path):
     mn.collect(real, FakeAvcan(), *DEC, tmp_path / "raw", now=NOW)
     names = sorted(p.name for p in (tmp_path / "raw").iterdir())
     assert "submission_fixture-0001.json" in names
-    assert any(n.startswith("list_2025-12-01_2025-12-31_p1_") for n in names)
+    assert any(n.startswith("list_2025-12-01_2025-12-31_2026") for n in names)
     assert stored(real)["fixture-0001"]["raw_path"].endswith("submission_fixture-0001.json")
 
 

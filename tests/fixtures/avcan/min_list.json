@@ -1,188 +1,236 @@
 {
- "cacheKey": "",
- "itemCount": 8,
- "page": 1,
- "pageSize": 200,
- "totalPages": 1,
- "items": {
-  "data": [
-   {
-    "id": "fixture-0001",
-    "title": "Fixture report 1",
-    "datetime": "2025-12-29T07:00:00.000Z",
-    "tags": [
-     "snowConditions"
-    ],
-    "username": "fixture-user-1",
-    "region": "Central Rockies",
-    "location": {
-     "latitude": 50.742,
-     "longitude": -115.319
-    },
-    "observations": {
-     "avalanche": 0,
-     "incident": 0,
-     "quick": 1,
-     "snowpack": 1,
-     "weather": 0
-    },
-    "imageCount": 0
+ "items": [
+  {
+   "submissionID": "fixture-0001",
+   "username": "fixture-user-1",
+   "title": "Fixture report 1",
+   "submissionDatetime": "2025-12-30T03:31:17Z",
+   "datetime": "2025-12-29T07:00:00.000Z",
+   "location": {
+    "latitude": 50.742,
+    "longitude": -115.319
    },
-   {
-    "id": "fixture-0002",
-    "title": "Fixture report 2",
-    "datetime": "2025-12-28T16:00:00.000Z",
-    "tags": [
-     "snowConditions"
-    ],
-    "username": "fixture-user-2",
-    "region": "Central Rockies",
-    "location": {
-     "latitude": 50.72,
-     "longitude": -115.237
+   "imageCount": 0,
+   "observations": {
+    "quick": {
+     "weather": [
+      "windy"
+     ],
+     "snowConditions": [
+      "crusty",
+      "windAffected"
+     ]
     },
-    "observations": {
-     "avalanche": 1,
-     "incident": 0,
-     "quick": 1,
-     "snowpack": 0,
-     "weather": 0
-    },
-    "imageCount": 4
+    "snowpack": {
+     "siteAspect": [
+      "W"
+     ],
+     "surfaceConditions": [
+      "crust"
+     ]
+    }
    },
-   {
-    "id": "fixture-0003",
-    "title": "Fixture report 3",
-    "datetime": "2025-12-26T07:00:00.000Z",
-    "tags": [
-     "snowConditions"
-    ],
-    "username": "fixture-user-3",
-    "region": "Central Rockies",
-    "location": {
-     "latitude": 51.421,
-     "longitude": -116.333
-    },
-    "observations": {
-     "avalanche": 0,
-     "incident": 0,
-     "quick": 1,
-     "snowpack": 1,
-     "weather": 0
-    },
-    "imageCount": 0
-   },
-   {
-    "id": "fixture-0004",
-    "title": "Fixture report 4",
-    "datetime": "2025-12-31T07:00:00.000Z",
-    "tags": [
-     "snowConditions"
-    ],
-    "username": "fixture-user-4",
-    "region": "Central Rockies",
-    "location": {
-     "latitude": 50.711,
-     "longitude": -115.233
-    },
-    "observations": {
-     "avalanche": 0,
-     "incident": 0,
-     "quick": 1,
-     "snowpack": 1,
-     "weather": 0
-    },
-    "imageCount": 2
-   },
-   {
-    "id": "fixture-0005",
-    "title": "Fixture report 5",
-    "datetime": "2025-12-30T19:00:00.000Z",
-    "tags": [
-     "snowConditions"
-    ],
-    "username": "fixture-user-5",
-    "region": "Central Rockies",
-    "location": {
-     "latitude": 51.43,
-     "longitude": -116.327
-    },
-    "observations": {
-     "avalanche": 0,
-     "incident": 0,
-     "quick": 1,
-     "snowpack": 1,
-     "weather": 0
-    },
-    "imageCount": 0
-   },
-   {
-    "id": "fixture-0006",
-    "title": "Fixture report 6",
-    "datetime": "2026-01-01T07:00:00.000Z",
-    "tags": [
-     "snowConditions"
-    ],
-    "username": "fixture-user-6",
-    "region": "Central Rockies",
-    "location": {
-     "latitude": 52.19,
-     "longitude": -117.156
-    },
-    "observations": {
-     "avalanche": 0,
-     "incident": 0,
-     "quick": 1,
-     "snowpack": 0,
-     "weather": 0
-    },
-    "imageCount": 6
-   },
-   {
-    "id": "fixture-0007",
-    "title": "Fixture report 7",
-    "datetime": "2026-01-01T07:00:00.000Z",
-    "tags": [
-     "snowConditions"
-    ],
-    "username": "fixture-user-7",
-    "region": "South Rockies",
-    "location": {
-     "latitude": 49.354,
-     "longitude": -115.083
-    },
-    "observations": {
-     "avalanche": 0,
-     "incident": 0,
-     "quick": 1,
-     "snowpack": 0,
-     "weather": 0
-    },
-    "imageCount": 4
-   },
-   {
-    "id": "fixture-0008",
-    "title": "Fixture report 8",
-    "datetime": "2026-01-01T07:00:00.000Z",
-    "tags": [
-     "snowConditions"
-    ],
-    "username": "fixture-user-8",
-    "region": "South Rockies",
-    "location": {
-     "latitude": 49.351,
-     "longitude": -115.07
-    },
-    "observations": {
-     "avalanche": 0,
-     "incident": 0,
-     "quick": 1,
-     "snowpack": 0,
-     "weather": 0
-    },
-    "imageCount": 2
+   "region": "Central Rockies",
+   "schemaVersions": {
+    "dataSchemaId": "data_1.1.1"
    }
-  ],
-  "metadata": {}
- }
+  },
+  {
+   "submissionID": "fixture-0002",
+   "username": "fixture-user-2",
+   "title": "Fixture report 2",
+   "submissionDatetime": "2025-12-28T23:09:05Z",
+   "datetime": "2025-12-28T16:00:00.000Z",
+   "location": {
+    "latitude": 50.72,
+    "longitude": -115.237
+   },
+   "imageCount": 4,
+   "observations": {
+    "quick": {
+     "weather": [
+      "cold",
+      "sunny"
+     ],
+     "snowConditions": [
+      "deepPowder",
+      "powder",
+      "windAffected"
+     ]
+    },
+    "avalanche": {
+     "windExposure": "crossLoadedSlope",
+     "startZoneAspect": [
+      "W"
+     ]
+    }
+   },
+   "region": "Central Rockies",
+   "schemaVersions": {
+    "dataSchemaId": "data_1.1.1"
+   }
+  },
+  {
+   "submissionID": "fixture-0003",
+   "username": "fixture-user-3",
+   "title": "Fixture report 3",
+   "submissionDatetime": "2025-12-27T02:04:32Z",
+   "datetime": "2025-12-26T07:00:00.000Z",
+   "location": {
+    "latitude": 51.421,
+    "longitude": -116.333
+   },
+   "imageCount": 0,
+   "observations": {
+    "quick": {
+     "weather": [
+      "warm",
+      "cloudy"
+     ],
+     "snowConditions": [
+      "powder"
+     ]
+    },
+    "snowpack": {
+     "siteAspect": [
+      "NW"
+     ],
+     "surfaceConditions": [
+      "newSnow"
+     ]
+    }
+   },
+   "region": "Central Rockies",
+   "schemaVersions": {
+    "dataSchemaId": "data_1.1.1"
+   }
+  },
+  {
+   "submissionID": "fixture-0004",
+   "username": "fixture-user-4",
+   "title": "Fixture report 4",
+   "submissionDatetime": "2026-01-01T15:30:42Z",
+   "datetime": "2025-12-31T07:00:00.000Z",
+   "location": {
+    "latitude": 50.711,
+    "longitude": -115.233
+   },
+   "imageCount": 2,
+   "observations": {
+    "quick": {
+     "weather": [
+      "warm",
+      "sunny"
+     ],
+     "snowConditions": [
+      "wet",
+      "heavy"
+     ]
+    },
+    "snowpack": {
+     "siteAspect": [
+      "E"
+     ]
+    }
+   },
+   "region": "Central Rockies",
+   "schemaVersions": {
+    "dataSchemaId": "data_1.1.1"
+   }
+  },
+  {
+   "submissionID": "fixture-0005",
+   "username": "fixture-user-5",
+   "title": "Fixture report 5",
+   "submissionDatetime": "2025-12-31T01:06:54Z",
+   "datetime": "2025-12-30T19:00:00.000Z",
+   "location": {
+    "latitude": 51.43,
+    "longitude": -116.327
+   },
+   "imageCount": 0,
+   "observations": {
+    "quick": {
+     "weather": [
+      "windy"
+     ],
+     "snowConditions": [
+      "powder"
+     ]
+    },
+    "snowpack": {
+     "siteAspect": [
+      "NW"
+     ]
+    }
+   },
+   "region": "Central Rockies",
+   "schemaVersions": {
+    "dataSchemaId": "data_1.1.1"
+   }
+  },
+  {
+   "submissionID": "fixture-0006",
+   "username": "fixture-user-6",
+   "title": "Fixture report 6",
+   "submissionDatetime": "2026-01-02T06:44:07Z",
+   "datetime": "2026-01-01T07:00:00.000Z",
+   "location": {
+    "latitude": 52.19,
+    "longitude": -117.156
+   },
+   "imageCount": 6,
+   "observations": {
+    "quick": {
+     "weather": [
+      "warm",
+      "sunny"
+     ],
+     "snowConditions": [
+      "windAffected",
+      "crusty",
+      "powder"
+     ]
+    }
+   },
+   "region": "Central Rockies",
+   "schemaVersions": {
+    "dataSchemaId": "data_1.1.1"
+   }
+  },
+  {
+   "submissionID": "fixture-0007",
+   "username": "fixture-user-7",
+   "title": "Fixture report 7",
+   "submissionDatetime": "2026-01-01T07:00:00.000Z",
+   "datetime": "2026-01-01T07:00:00.000Z",
+   "location": {
+    "latitude": 49.354,
+    "longitude": -115.083
+   },
+   "imageCount": 4,
+   "observations": {},
+   "region": "South Rockies",
+   "schemaVersions": {
+    "dataSchemaId": "data_1.1.1"
+   }
+  },
+  {
+   "submissionID": "fixture-0008",
+   "username": "fixture-user-8",
+   "title": "Fixture report 8",
+   "submissionDatetime": "2026-01-01T07:00:00.000Z",
+   "datetime": "2026-01-01T07:00:00.000Z",
+   "location": {
+    "latitude": 49.351,
+    "longitude": -115.07
+   },
+   "imageCount": 2,
+   "observations": {},
+   "region": "South Rockies",
+   "schemaVersions": {
+    "dataSchemaId": "data_1.1.1"
+   }
+  }
+ ]
 }

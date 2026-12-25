@@ -284,7 +284,7 @@ def cmd_avcan_min(args: argparse.Namespace) -> int:
     until = date.fromisoformat(args.until) if args.until else datetime.now(UTC).date()
     report = mn.collect(conn, http_fetch, since, until, Path(args.raw_dir), refresh=args.refresh)
     print(f"== MIN reports {since}..{until}: {report.windows} windows, {report.requests} requests")
-    print(f"   {report.seen} reports seen, {report.kept} inside our regions, {report.details_fetched} details fetched, "
+    print(f"   {report.seen} reports seen, {report.kept} inside our regions, {report.unchanged} unchanged, "
           f"{report.rows_written} rows written")
     for region_id, n, newest in conn.execute(
         "SELECT region_id, COUNT(*), MAX(observed_utc) FROM min_submissions GROUP BY region_id ORDER BY region_id"
@@ -292,7 +292,9 @@ def cmd_avcan_min(args: argparse.Namespace) -> int:
         print(f"   {region_id:12s} {n:5d} stored, newest observed {newest}")
     for note in report.notes:
         print(f"   note: {note}")
-    return 0
+    for err in report.errors:
+        print(f"   error: {err}")
+    return 1 if report.errors else 0
 
 
 def cmd_labels_propose(args: argparse.Namespace) -> int:

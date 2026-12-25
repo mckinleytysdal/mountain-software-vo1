@@ -21,7 +21,7 @@ our own exploratory output.
 
 Related endpoints already used or tested in this project: the weather
 station API (`weather.prod.avalanche.ca`, docs/stations.md) and the Mountain
-Information Network (`api.avalanche.ca/min/en/submissions`, date range at most
+Information Network (`api.avalanche.ca/min/submissions`, date range at most
 31 days).
 
 ## Study areas mapped to forecast areas (point-in-polygon on route centres)
@@ -74,7 +74,13 @@ is a FeatureCollection whose features have `id` (the same hash as `area.id`), `b
 `properties.centroid` and a MultiPolygon; it has no titles. `/forecasts/en/metadata` gives
 `area.name` per `area.id`. 23 products and 23 areas on 2026-12-18.
 
-**MIN.** `/min/en/submissions?fromdate=YYYY-MM-DD&todate=YYYY-MM-DD&pagesize=N&page=P`.
+**MIN, current endpoint (since 2026-12-24, D89).** `/min/submissions?fromdate=YYYY-MM-DD&todate=YYYY-MM-DD`,
+at most 31 days, no paging: `{items: [...]}` with every field of every report. Reports to October 2026
+are data schema 1 (the fields described below). Since 2026-10-22, schema 3: `date` (day only),
+`submissionDatetime`, `updatedDatetime`, `instability` (`windLoading`, `whumpfing`, `shootingCracks`,
+`newSnow`, `none`), `sawAvalanche`, `avalanches` (each with `problem`, `aspect`, `elevation`, `size`), `comments`.
+
+**MIN, old endpoint (almost nothing since 2026-10-22).** `/min/en/submissions?fromdate=YYYY-MM-DD&todate=YYYY-MM-DD&pagesize=N&page=P`.
 `fromdate` is required; a range over 31 days returns HTTP 400 ("the date range can't exceed
 31 days"); `pagesize` (lower case) works up to at least 200, `page` starts at 1. The answer
 is `{itemCount, page, pageSize, totalPages, items: {data: [...]}}`. A list item has `id`,

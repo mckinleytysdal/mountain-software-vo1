@@ -31,8 +31,6 @@ class FakeAvcan:
         if url.startswith(LIST_URL + "?"):
             # Every window gets the same captured page (ids upsert, so repeats add no rows).
             return json.dumps(self.min_list(url)).encode("utf-8")
-        if url.startswith(LIST_URL + "/"):
-            return json.dumps(load("min_details.json")[url.rsplit("/", 1)[1]]).encode("utf-8")
         return (FIX / FILES[url]).read_bytes()
 
     def min_list(self, url: str) -> dict:

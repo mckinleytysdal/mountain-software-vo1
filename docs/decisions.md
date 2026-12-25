@@ -1018,3 +1018,18 @@ height and wind. They are not evidence of where snow is; that still needs review
 *Start page.* Peaks are coloured by the share of hours with summit wind above the threshold. Unlike
 M1 ranks, which hold within one map only, that compares between peaks. Where the model had no wind
 level above its own ground (D87), the hours are marked "likely too low".
+
+**D89. MIN moved, and the collector did not notice (P6-10, 2026-12-24).** The endpoint
+`/min/en/submissions` held 5 reports for 1 October to 24 December 2026; Avalanche Canada's own list
+page showed 198 for the last week alone. New reports (data schema 3, since 2026-10-22) are only in
+`/min/submissions`, which also returns the older winters, with every field in the list answer. So one
+request per 31 days replaces a list request plus one request per report (505 requests for a winter
+became 7). The failure was silent because an empty list was treated as a quiet week. An empty window of
+a week or more from December to March is now an error, and an unknown answer shape stops the step.
+Schema 3 gives the day but not the hour, so `observed_utc` is noon in Alberta (19:00 UTC), or the time
+of posting if that came first the same day. Two field rules were added: "wind loading" ticked as an
+instability sign, and an avalanche whose problem is ticked as wind slab. Both only propose `loaded`.
+Last winter had been collected when the project had 3 regions, so it was collected again for all 13.
+Stored now: 1,568 reports from four winters and 1,436 label candidates, 233 of them within reach of a
+peak or route point (165 candidates before). A caution for scoring: people report loaded slopes
+far more often than scoured ones, and they report from where they ski.

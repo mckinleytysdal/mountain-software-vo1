@@ -30,7 +30,7 @@ def report_text(raw_path: str | None) -> str | None:
     if not raw_path or not Path(raw_path).exists():
         return None
     detail = json.loads(Path(raw_path).read_text(encoding="utf-8"))
-    parts = []
+    parts = [detail["comments"]] if isinstance(detail.get("comments"), str) else []  # data schema 3
     for ob in (detail.get("observations") or {}).values():
         if isinstance(ob, dict) and isinstance(ob.get("comment"), str):
             parts.append(ob["comment"])

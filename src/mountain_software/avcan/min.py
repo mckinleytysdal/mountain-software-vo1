@@ -9,13 +9,17 @@ git-ignored ``data/raw/min/`` for later label review (P3-02).
 Two times, kept apart: ``observed_utc`` is when the person was out (the API's
 ``datetime``), ``published_utc`` is when the report was submitted
 (``submissionDatetime``). A report written up three days later still
-describes the day it was observed.
+describes the day it was observed. Since 2026-10-22 (data schema 3) people give
+only the day they were out, not the time.
 
-The list endpoint accepts at most 31 days per request and pages its results,
-so a long range is split into 31-day windows, each read page by page. Only
-submissions inside a region's bounding box (route and summit-grid points)
-plus 10 km are kept; for those, the detail endpoint gives the published time
-and the observation fields.
+The endpoint accepts at most 31 days per request, so a long range is split into
+31-day windows. One request returns every report of the window with all its
+fields, for old winters too. Only submissions inside a region's bounding box
+(route and summit-grid points) plus 10 km are kept.
+
+The older ``/min/en/submissions`` list still answers, but holds almost nothing
+since 2026-10-22 (D89). An empty winter week is therefore an error here, not a
+quiet week.
 """
 
 from __future__ import annotations
@@ -33,12 +37,13 @@ from .client import AvcanError, Fetch
 from .forecasts import to_utc_z
 
 SOURCE_ID = "avcan_min"
-METHOD_VERSION = "min-ingest-v1"
-LIST_URL = "https://api.avalanche.ca/min/en/submissions"
+METHOD_VERSION = "min-ingest-v2"
+LIST_URL = "https://api.avalanche.ca/min/submissions"
 PUBLIC_URL = "https://avalanche.ca/mountain-information-network/submissions/{id}"
 DEFAULT_RAW_DIR = Path("data/raw/min")
 MAX_WINDOW_DAYS = 31
-PAGE_SIZE = 200
+QUIET_DAYS = 6  # a winter window longer than this always holds reports somewhere in Canada
+WINTER_MONTHS = (12, 1, 2, 3)
 PAD_KM = 10.0
 
 # Observation fields that say something about wind. Everything else (free
@@ -119,29 +124,51 @@ class Submission:
     image_count: int
 
 
-def parse_submission(item: dict, detail: dict | None, region_id: str) -> Submission:
-    """Combine a list item and its detail into the fields we store (no free text, no photo links)."""
-    sid = item.get("id") or (detail or {}).get("submissionID")
+def _observed(item: dict, published: str | None) -> str:
+    """When the person was out. Schema 1 gives a time. Schema 3 gives only the day: noon in Alberta
+    (19:00 UTC) stands for it, or the time of posting if that came first."""
+    if item.get("datetime"):
+        return to_utc_z(item["datetime"])
+    noon = f"{date.fromisoformat(item['date'][:10]).isoformat()}T19:00:00Z"
+    return min(noon, published) if published and published[:10] == noon[:10] else noon
+
+
+def trip_fields(item: dict) -> dict[str, Any]:
+    """Schema 3 tick boxes that say something about wind: instability signs, and the aspects of wind slab avalanches."""
+    out: dict[str, Any] = {}
+    if item.get("instability"):
+        out["trip.instability"] = item["instability"]
+    slabs = [a for a in item.get("avalanches") or [] if a.get("problem") == "windSlab"]
+    if slabs:
+        out["trip.windSlabAspects"] = sorted({x for a in slabs for x in a.get("aspect") or []}) or ["aspect not given"]
+    return out
+
+
+def parse_submission(item: dict, region_id: str) -> Submission:
+    """The fields we store from one report (no free text, no photo links). Reads data schemas 1 and 3."""
+    sid = item.get("submissionID")
     loc = item.get("location") or {}
     if not sid or loc.get("latitude") is None or loc.get("longitude") is None:
         raise ValueError(f"submission without id or location: {str(item)[:120]}")
-    detail = detail or {}
-    counts = item.get("observations") or {}
-    obs_types = sorted(k for k, v in counts.items() if v) if counts else sorted((detail.get("observations") or {}).keys())
-    published = detail.get("submissionDatetime")
+    published = to_utc_z(item["submissionDatetime"]) if item.get("submissionDatetime") else None
+    observations = item.get("observations") or {}
+    if observations:
+        obs_types = sorted(observations)
+    else:
+        obs_types = ["avalanche", "trip_report"] if item.get("avalanches") else ["trip_report"]
     return Submission(
         submission_id=sid,
-        observed_utc=to_utc_z(item.get("datetime") or detail.get("datetime")),
-        published_utc=to_utc_z(published) if published else None,
+        observed_utc=_observed(item, published),
+        published_utc=published,
         lat=float(loc["latitude"]),
         lon=float(loc["longitude"]),
         region_id=region_id,
         title=(item.get("title") or "").strip()[:120],
         url=PUBLIC_URL.format(id=sid),
-        author=item.get("username") or detail.get("username"),
+        author=item.get("username"),
         obs_types=obs_types,
-        wind=wind_fields(detail.get("observations") or {}),
-        image_count=int(item.get("imageCount") or detail.get("imageCount") or 0),
+        wind={**wind_fields(observations), **trip_fields(item)},
+        image_count=int(item.get("imageCount") or 0),
     )
 
 
@@ -172,7 +199,7 @@ class Report:
     windows: int = 0
     seen: int = 0
     kept: int = 0
-    details_fetched: int = 0
+    unchanged: int = 0
     errors: list[str] = field(default_factory=list)
     notes: list[str] = field(default_factory=list)
 
@@ -189,16 +216,15 @@ def _get(fetch: Fetch, url: str, raw_path: Path, report: Report) -> Any:
 
 
 def list_window(fetch: Fetch, start: date, end: date, raw_dir: Path, stamp: str, report: Report) -> list[dict]:
-    """Every submission in one window, page by page."""
-    items, page = [], 1
-    while True:
-        url = f"{LIST_URL}?fromdate={start.isoformat()}&todate={end.isoformat()}&pagesize={PAGE_SIZE}&page={page}"
-        data = _get(fetch, url, raw_dir / f"list_{start.isoformat()}_{end.isoformat()}_p{page}_{stamp}.json", report)
-        block = (data or {}).get("items") or {}
-        items += block.get("data") or []
-        if page >= int(data.get("totalPages") or 0):
-            return items
-        page += 1
+    """Every submission in one window, complete with its fields. The endpoint does not page."""
+    url = f"{LIST_URL}?fromdate={start.isoformat()}&todate={end.isoformat()}"
+    data = _get(fetch, url, raw_dir / f"list_{start.isoformat()}_{end.isoformat()}_{stamp}.json", report)
+    items = data.get("items") if isinstance(data, dict) else None
+    if not isinstance(items, list):
+        raise AvcanError(f"{url}: expected a list of reports under 'items'; the API may have changed")
+    if not items and (end - start).days >= QUIET_DAYS and any(m in WINTER_MONTHS for m in (start.month, end.month)):
+        report.errors.append(f"no report anywhere in {start}..{end}, in winter: the API may have moved")
+    return items
 
 
 def collect(
@@ -214,10 +240,9 @@ def collect(
 ) -> Report:
     """Store MIN submissions observed between ``since`` and ``until`` inside our regions.
 
-    Details are fetched only for kept submissions that are not stored yet
-    (or all kept ones with ``refresh``), so a rerun makes no extra detail
-    requests and adds no rows. Writes one ``source_runs`` row unless
-    ``log_run`` is False.
+    A report is written when it is new or its author edited it since (or always,
+    with ``refresh``), so a rerun adds no rows. Writes one ``source_runs`` row
+    unless ``log_run`` is False.
     """
     report = report if report is not None else Report()
     if not log_run:
@@ -248,13 +273,15 @@ def _collect(conn, fetch, since, until, raw_dir, now, refresh, report: Report) -
             if region_id is None:
                 continue
             report.kept += 1
-            sid = item["id"]
+            sid = item["submissionID"]
             raw_path = raw_dir / f"submission_{sid}.json"
-            if sid in stored and not refresh:
+            body = json.dumps(item, ensure_ascii=False, sort_keys=True).encode("utf-8")
+            if sid in stored and not refresh and raw_path.exists() and raw_path.read_bytes() == body:
+                report.unchanged += 1
                 continue
-            detail = _get(fetch, f"{LIST_URL}/{sid}", raw_path, report)
-            report.details_fetched += 1
-            kept.append((parse_submission(item, detail, region_id), str(raw_path)))
+            sub = parse_submission(item, region_id)
+            raw_path.write_bytes(body)
+            kept.append((sub, str(raw_path)))
         report.rows_written += store_submissions(conn, kept, fetched)
         stored |= {s.submission_id for s, _ in kept}
     return report

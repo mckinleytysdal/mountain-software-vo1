@@ -68,13 +68,7 @@ def study_area_ids(areas: dict, summits: list[tuple[str, float, float]]) -> dict
 
 
 def min_window(start: str, end: str) -> list[dict]:
-    items, page = [], 1
-    while True:
-        d = json.loads(http_fetch(f"{LIST_URL}?fromdate={start}&todate={end}&pagesize=200&page={page}"))
-        items += d["items"]["data"]
-        if page >= d["totalPages"]:
-            return items
-        page += 1
+    return json.loads(http_fetch(f"{LIST_URL}?fromdate={start}&todate={end}"))["items"]
 
 
 def trim_min(items: list[dict], summits: list[tuple[str, float, float]], n_inside: int = 6, n_outside: int = 2):
@@ -91,34 +85,22 @@ def trim_min(items: list[dict], summits: list[tuple[str, float, float]], n_insid
 
     inside = [i for i in items if near(i)]
     outside = [i for i in items if not near(i)]
-    details = {i["id"]: json.loads(http_fetch(f"{LIST_URL}/{i['id']}")) for i in inside[:25]}
 
     def windy(i):
-        return sum(1 for t, names in WIND_FIELDS.items() for n in names
-                   if (details[i["id"]].get("observations") or {}).get(t, {}).get(n))
+        return sum(1 for t, names in WIND_FIELDS.items() for n in names if (i.get("observations") or {}).get(t, {}).get(n))
 
-    chosen = sorted((i for i in inside if i["id"] in details), key=windy, reverse=True)[:n_inside] + outside[:n_outside]
-    out_items, out_details = [], {}
-    for k, i in enumerate(chosen, 1):
-        fid = f"fixture-{k:04d}"
-        out_items.append({
-            "id": fid, "title": f"Fixture report {k}", "datetime": i["datetime"], "tags": i.get("tags", []),
-            "username": f"fixture-user-{k}", "region": i.get("region"),
+    out = []
+    for k, i in enumerate(sorted(inside, key=windy, reverse=True)[:n_inside] + outside[:n_outside], 1):
+        obs = i.get("observations") or {}
+        out.append({
+            "submissionID": f"fixture-{k:04d}", "username": f"fixture-user-{k}", "title": f"Fixture report {k}",
+            "submissionDatetime": i.get("submissionDatetime"), "datetime": i.get("datetime"),
             "location": {"latitude": round(i["location"]["latitude"], 3), "longitude": round(i["location"]["longitude"], 3)},
-            "observations": i.get("observations", {}), "imageCount": i.get("imageCount", 0),
+            "imageCount": i.get("imageCount", 0),
+            "observations": {t: {n: v for n, v in obs[t].items() if n in names} for t, names in WIND_FIELDS.items() if t in obs},
+            "region": i.get("region"), "schemaVersions": i.get("schemaVersions"),
         })
-        if i["id"] in details:
-            d = details[i["id"]]
-            obs = {t: {n: v for n, v in (d.get("observations") or {}).get(t, {}).items() if n in names}
-                   for t, names in WIND_FIELDS.items() if t in (d.get("observations") or {})}
-            out_details[fid] = {
-                "submissionID": fid, "username": f"fixture-user-{k}", "title": f"Fixture report {k}",
-                "submissionDatetime": d.get("submissionDatetime"), "datetime": d.get("datetime"),
-                "location": out_items[-1]["location"], "imageCount": d.get("imageCount", 0), "observations": obs,
-            }
-    page = {"cacheKey": "", "itemCount": len(out_items), "page": 1, "pageSize": 200, "totalPages": 1,
-            "items": {"data": out_items, "metadata": {}}}
-    return page, out_details
+    return {"items": out}
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -151,14 +133,13 @@ def main(argv: list[str] | None = None) -> int:
         "metadata.json": [trim_metadata(m) for m in metadata if (m.get("area") or {}).get("id") in keep],
         "products.json": [trim_product(p) for p in products if p.get("area", {}).get("id") in keep],
     }
-    min_page, min_details = trim_min(min_window(a.min_from, a.min_to), summits)
+    min_page = trim_min(min_window(a.min_from, a.min_to), summits)
     trimmed["min_list.json"] = min_page
-    trimmed["min_details.json"] = min_details
     for name, data in trimmed.items():
         (out / name).write_text(json.dumps(data, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
     stamp = datetime.now(UTC).strftime("%Y-%m-%dT%H:%MZ")
     print(f"captured {stamp}: {len(keep)} areas, {len(trimmed['products.json'])} products, "
-          f"{len(min_page['items']['data'])} MIN reports ({len(min_details)} with details) -> {out}")
+          f"{len(min_page['items'])} MIN reports -> {out}")
     for area_id, peaks in keep.items():
         print(f"  {area_id[:12]}...  peaks {', '.join(peaks)}")
     if missing:

@@ -56,7 +56,7 @@ def test_committed_fixtures_hold_no_photo_links_or_user_ids(tracked_files):
     """MIN and forecast fixtures: no photo URLs, no account ids, no free-text comments (P2-02)."""
     import re
 
-    bad = re.compile(r"cloudinary|\.(jpe?g|png|heic)\b|userID|auth0\||google-oauth2|\"comment\"", re.IGNORECASE)
+    bad = re.compile(r"cloudinary|\.(jpe?g|png|heic)\b|userID|auth0\||google-oauth2|\"comments?\"", re.IGNORECASE)
     hits = [
         f for f in tracked_files
         if f.startswith("tests/fixtures/avcan/") and bad.search((ROOT / f).read_text(encoding="utf-8"))

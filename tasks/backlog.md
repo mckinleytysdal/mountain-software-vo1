@@ -69,6 +69,7 @@ search, manual capture, time-decay hypotheses, Windy-inspired views. Briefs are 
 | P6-03 | Fact extraction with a local model (quotes checked; precision per method) | M | P6-05 | done | [brief](phase-6/P6-03-llm-extraction.md) |
 | P6-08 | Topo map with every terrain cell scored (3D, past and forecast hours, wind compass) | L | P6-07b | done | [brief](phase-6/P6-08-topo-map.md) |
 | P6-09 | Basic website: all peaks, topo map pages, scores plotted against terrain | M | P6-08 | done | [brief](phase-6/P6-09-frontend.md) |
+| P6-10 | MIN reports from the current endpoint (data schema 3) | S | P2-02 | done | [brief](phase-6/P6-10-min-v3.md) |
 | P6-06 | Time-decay hypotheses (pluggable decay, compared against labels) | M | P6-03 | blocked: needs at least 10 reviewed labels (see Needs McKinley); D76 deferred the decay rule until it can be tested | - |
 
 ## Needs McKinley (blocking or soon)
